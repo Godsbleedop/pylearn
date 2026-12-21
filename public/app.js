@@ -2,13 +2,11 @@
 // Task 2: GET /api/state on load, ask for the passcode once, keep it in localStorage
 // Task 5: PUT /api/state after each change, show a retry message if it fails
 
-import { roadmaps } from "./roadmaps.js";
+import { roadmaps, getTopics } from "./roadmaps.js";
 
 const roadmapLabels = { python: "Python", network: "Networking", automation: "Automation" };
 const allTopics = roadmaps.flatMap((roadmap) =>
-  roadmap.stages.flatMap((stage) =>
-    stage.topics.map((topic) => ({ ...topic, roadmap: roadmap.id, stage: stage.name }))
-  )
+  getTopics(roadmap).map((topic) => ({ ...topic, roadmap: roadmap.id }))
 );
 
 // TODO (tasks 2 and 5): replace this with state loaded from /api/state.
@@ -100,7 +98,10 @@ async function loadState() {
   topicNodes.forEach((node, id) =>
     node.setAttribute("aria-pressed", String(Boolean(checked[id])))
   );
-  roadmaps.forEach((roadmap) => updateRoadmap(roadmap.id));
+  roadmaps.forEach((roadmap) => {
+    updateRoadmap(roadmap.id);
+    if (roadmap.tree) updateTreeProgress(roadmap.id);
+  });
   renderDashboard();
   clearNotice();
 }
@@ -120,14 +121,16 @@ function renderDashboard() {
   const stageLabel = document.getElementById("current-stage");
   const stageMeta = document.getElementById("current-stage-meta");
   if (next) {
-    stageLabel.textContent = `${roadmapLabels[next.roadmap]} · ${next.stage}`;
-    const stageSize = allTopics.filter(
-      (topic) => topic.roadmap === next.roadmap && topic.stage === next.stage
-    ).length;
-    stageMeta.textContent = `${stageSize} topics in this stage`;
+    const currentBranch = next.path[next.path.length - 1] ?? "Roadmap";
+    stageLabel.textContent = `${roadmapLabels[next.roadmap]} · ${currentBranch}`;
+    const branchSize = allTopics.filter((topic) => {
+      const branch = topic.path[topic.path.length - 1] ?? "Roadmap";
+      return topic.roadmap === next.roadmap && branch === currentBranch;
+    }).length;
+    stageMeta.textContent = `${branchSize} topics in this branch`;
   } else {
     stageLabel.textContent = "All done";
-    stageMeta.textContent = "Both roadmaps complete";
+    stageMeta.textContent = "All roadmaps complete";
   }
 
   document.getElementById("next-topic").textContent = next ? next.label : "All done";
@@ -217,6 +220,9 @@ function toggleTopic(id) {
   const node = topicNodes.get(id);
   node.setAttribute("aria-pressed", String(Boolean(checked[id])));
   updateRoadmap(node.dataset.roadmap);
+  if (roadmaps.find((roadmap) => roadmap.id === node.dataset.roadmap)?.tree) {
+    updateTreeProgress(node.dataset.roadmap);
+  }
   renderDashboard();
   refreshPanelStatus();
   saveState();
@@ -227,14 +233,145 @@ function showTopicDetails(topic) {
   topicNodes.forEach((node, id) => node.classList.toggle("is-selected", id === topic.id));
   document.getElementById("panel-title").textContent = topic.label;
   document.getElementById("panel-meta").textContent =
-    `${roadmapLabels[topic.roadmap]} · ${topic.stage}`;
+    `${roadmapLabels[topic.roadmap]} · ${topic.path.join(" · ")}`;
   refreshPanelStatus();
   setPanel(true);
 }
 
-function renderRoadmap(id) {
-  const roadmap = roadmaps.find((item) => item.id === id);
-  const list = document.getElementById(`${id}-topics`);
+const collapsedBranches = new Set();
+const branchMembers = new Map();
+
+function makeTopicNode(topic, roadmapId, path) {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = "topic-node";
+  node.dataset.topicId = topic.id;
+  node.dataset.roadmap = roadmapId;
+  node.setAttribute("aria-pressed", String(Boolean(checked[topic.id])));
+
+  const mark = document.createElement("span");
+  mark.className = "node-mark";
+  mark.setAttribute("aria-hidden", "true");
+  mark.innerHTML =
+    '<svg class="node-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
+
+  const text = document.createElement("span");
+  text.className = "topic-text";
+  const label = document.createElement("span");
+  label.className = "topic-label";
+  label.textContent = topic.label;
+  text.append(label);
+  if (topic.alt) {
+    const alt = document.createElement("span");
+    alt.className = "alt-tag";
+    alt.textContent = "alternative";
+    text.append(alt);
+  }
+
+  node.append(mark, text);
+  const detailed = { ...topic, roadmap: roadmapId, path };
+  node.addEventListener("click", () => {
+    toggleTopic(topic.id);
+    showTopicDetails(detailed);
+  });
+  topicNodes.set(topic.id, node);
+  return node;
+}
+
+function updateTreeProgress(roadmapId) {
+  document.querySelectorAll(`#${roadmapId}-topics [data-branch-id]`).forEach((header) => {
+    const ids = branchMembers.get(header.dataset.branchId) ?? [];
+    const done = ids.filter((id) => checked[id]).length;
+    const percent = ids.length ? Math.round((done / ids.length) * 100) : 0;
+    const count = header.querySelector(".branch-count");
+    const fill = header.querySelector(".branch-progress-fill");
+    if (count) count.textContent = `${done}/${ids.length}`;
+    if (fill) fill.style.width = `${percent}%`;
+  });
+}
+
+function renderBranch(branchNode, roadmap, path) {
+  const item = document.createElement("li");
+  item.className = "tree-branch";
+
+  const members = getTopics({ tree: [branchNode] }).map((topic) => topic.id);
+  branchMembers.set(branchNode.id, members);
+  const done = members.filter((id) => checked[id]).length;
+  const percent = members.length ? Math.round((done / members.length) * 100) : 0;
+  const isCollapsed = collapsedBranches.has(branchNode.id);
+
+  const header = document.createElement("button");
+  header.type = "button";
+  header.className = "tree-branch-head";
+  header.dataset.branchId = branchNode.id;
+  header.setAttribute("aria-expanded", String(!isCollapsed));
+
+  const chevron = document.createElement("span");
+  chevron.className = "branch-chevron";
+  chevron.setAttribute("aria-hidden", "true");
+  chevron.innerHTML =
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>';
+
+  const label = document.createElement("span");
+  label.className = "branch-label";
+  label.textContent = branchNode.label;
+
+  const count = document.createElement("span");
+  count.className = "branch-count";
+  count.textContent = `${done}/${members.length}`;
+
+  const bar = document.createElement("span");
+  bar.className = "branch-progress";
+  const fill = document.createElement("span");
+  fill.className = "branch-progress-fill";
+  fill.style.width = `${percent}%`;
+  bar.append(fill);
+
+  header.append(chevron, label, count, bar);
+  header.addEventListener("click", () => {
+    if (collapsedBranches.has(branchNode.id)) collapsedBranches.delete(branchNode.id);
+    else collapsedBranches.add(branchNode.id);
+    const open = !collapsedBranches.has(branchNode.id);
+    header.setAttribute("aria-expanded", String(open));
+    children.hidden = !open;
+  });
+
+  const children = document.createElement("ul");
+  children.className = "tree-children";
+  children.hidden = isCollapsed;
+  const nextPath = [...path, branchNode.label];
+
+  branchNode.children.forEach((child) => {
+    const leaf = document.createElement("li");
+    if (child.kind === "topic") {
+      leaf.className = "tree-leaf";
+      leaf.append(makeTopicNode(child, roadmap.id, nextPath));
+    } else {
+      leaf.append(renderBranch(child, roadmap, nextPath));
+    }
+    children.append(leaf);
+  });
+
+  item.append(header, children);
+  return item;
+}
+
+function renderTree(roadmap) {
+  const list = document.getElementById(`${roadmap.id}-topics`);
+  list.replaceChildren();
+
+  const scroll = document.createElement("div");
+  scroll.className = "tree-scroll";
+  const root = document.createElement("ul");
+  root.className = "tree";
+  roadmap.tree.forEach((node) => root.append(renderBranch(node, roadmap, [])));
+  scroll.append(root);
+  list.append(scroll);
+  updateRoadmap(roadmap.id);
+}
+
+function renderStages(roadmap) {
+  const list = document.getElementById(`${roadmap.id}-topics`);
   list.replaceChildren();
 
   roadmap.stages.forEach((stage) => {
@@ -251,40 +388,21 @@ function renderRoadmap(id) {
     stage.topics.forEach((topic) => {
       const item = document.createElement("li");
       item.className = "topic-item";
-
-      const node = document.createElement("button");
-      node.type = "button";
-      node.className = "topic-node";
-      node.dataset.topicId = topic.id;
-      node.dataset.roadmap = id;
-      node.setAttribute("aria-pressed", String(Boolean(checked[topic.id])));
-
-      const mark = document.createElement("span");
-      mark.className = "node-mark";
-      mark.setAttribute("aria-hidden", "true");
-      mark.innerHTML =
-        '<svg class="node-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
-
-      const label = document.createElement("span");
-      label.className = "topic-label";
-      label.textContent = topic.label;
-
-      node.append(mark, label);
-      node.addEventListener("click", () => {
-        toggleTopic(topic.id);
-        showTopicDetails(topic);
-      });
-
-      item.append(node);
+      item.append(makeTopicNode(topic, roadmap.id, [stage.name]));
       inner.append(item);
-      topicNodes.set(topic.id, node);
     });
 
     group.append(heading, inner);
     list.append(group);
   });
 
-  updateRoadmap(id);
+  updateRoadmap(roadmap.id);
+}
+
+function renderRoadmap(id) {
+  const roadmap = roadmaps.find((item) => item.id === id);
+  if (roadmap.tree) renderTree(roadmap);
+  else renderStages(roadmap);
 }
 
 document.getElementById("panel-toggle-status").addEventListener("click", () => {

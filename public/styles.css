@@ -616,6 +616,144 @@ button {
   font-size: 13px;
 }
 
+.topic-text {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.alt-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* ---------- Hierarchical Python tree ---------- */
+.tree-scroll {
+  overflow-x: auto;
+  margin-top: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+.tree,
+.tree-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree {
+  min-width: 680px;
+}
+
+.tree-branch {
+  margin: 0 0 var(--space-3);
+}
+
+.tree-branch-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: 6px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.tree-branch-head:hover {
+  background: var(--card);
+}
+
+.tree > .tree-branch > .tree-branch-head {
+  background: var(--card);
+  font-weight: 600;
+}
+
+.branch-chevron {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform var(--transition);
+}
+
+.branch-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tree-branch-head[aria-expanded="false"] .branch-chevron {
+  transform: rotate(-90deg);
+}
+
+.branch-label {
+  min-width: 0;
+  font-size: 13px;
+}
+
+.branch-count {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.branch-progress {
+  flex: none;
+  width: 54px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.branch-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 260ms var(--ease);
+}
+
+.tree-children {
+  position: relative;
+  margin-left: 18px;
+  padding-left: 22px;
+  border-left: 1px solid var(--border);
+}
+
+.tree-children > li {
+  position: relative;
+}
+
+.tree-children > li::before {
+  position: absolute;
+  left: -22px;
+  top: 17px;
+  width: 22px;
+  border-top: 1px solid var(--border);
+  content: "";
+}
+
+.tree-leaf .topic-node {
+  min-height: 36px;
+  padding-left: var(--space-1);
+}
+
 .notice {
   max-width: 960px;
   margin: var(--space-4) auto 0;
@@ -793,6 +931,8 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .progress-fill,
+  .branch-progress-fill,
+  .branch-chevron,
   .node-mark,
   .node-check,
   .topic-node,
@@ -807,6 +947,7 @@ button {
   .nav-item:active,
   .icon-btn:active,
   .primary-btn:active,
+  .tree-branch-head[aria-expanded="false"] .branch-chevron,
   .topic-node[aria-pressed="true"] .node-mark {
     transform: none;
   }

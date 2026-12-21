@@ -1,11 +1,7 @@
+import { roadmaps, getTopics } from "../public/roadmaps.js";
+
 const STATE_KEY = "progress";
-const VALID_IDS = new Set([
-  "py-install", "py-hello", "py-input", "py-if", "py-loop", "py-list", "py-dict",
-  "py-func", "py-import", "py-file", "py-error", "py-pip", "py-project",
-  "net-ip", "net-dns", "net-ports", "net-http", "net-https", "net-passwords",
-  "net-2fa", "net-updates", "net-phishing", "net-wifi", "net-perms",
-  "auto-ip", "auto-requests", "auto-socket", "auto-scan", "auto-ssh", "auto-monitor",
-]);
+const VALID_IDS = new Set(roadmaps.flatMap(getTopics).map((topic) => topic.id));
 
 // The worker does two jobs:
 // 1. Serve the website files in public/
