@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pylearn-roadmap",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-21",
+  "assets": {
+    "directory": "public"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "PROGRESS",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "vars": {
+    "ACCESS_CODE": "CHANGE_ME"
+  }
+}
