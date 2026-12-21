@@ -12,6 +12,11 @@ const allTopics = roadmaps.flatMap((roadmap) =>
 // TODO (tasks 2 and 5): replace this with state loaded from /api/state.
 const checked = {};
 
+/* ---------- Python visualisation mode (roadmap / mind map) ---------- */
+const PYVIEW_KEY = "pylearn.pythonView";
+let pythonView = localStorage.getItem(PYVIEW_KEY) === "mindmap" ? "mindmap" : "roadmap";
+let mindMapController = null;
+
 const notice = document.getElementById("notice");
 
 // Registered now so install works; caching is added in ROADMAP task 7.
@@ -102,6 +107,7 @@ async function loadState() {
     updateRoadmap(roadmap.id);
     if (roadmap.tree) updateTreeProgress(roadmap.id);
   });
+  mindMapController?.refreshCompletion();
   renderDashboard();
   clearNotice();
 }
@@ -225,6 +231,7 @@ function toggleTopic(id) {
   }
   renderDashboard();
   refreshPanelStatus();
+  mindMapController?.refreshCompletion();
   saveState();
 }
 
@@ -405,6 +412,55 @@ function renderRoadmap(id) {
   else renderStages(roadmap);
 }
 
+/* ---------- Mind map mode (loaded on demand) ---------- */
+function applyPythonViewUI() {
+  const showingMap = pythonView === "mindmap";
+  document.getElementById("python-topics").hidden = showingMap;
+  document.getElementById("python-mindmap").hidden = !showingMap;
+  document.querySelectorAll(".view-switch-btn").forEach((btn) => {
+    const active = btn.dataset.pymode === pythonView;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+}
+
+function setPythonView(mode) {
+  pythonView = mode === "mindmap" ? "mindmap" : "roadmap";
+  try {
+    localStorage.setItem(PYVIEW_KEY, pythonView);
+  } catch {}
+  applyPythonViewUI();
+  if (pythonView === "mindmap") ensureMindMap().then((controller) => controller?.resume());
+  else mindMapController?.pause();
+}
+
+async function ensureMindMap() {
+  if (mindMapController) return mindMapController;
+  const container = document.getElementById("python-mindmap");
+  try {
+    const mod = await import("./mindmap.js");
+    mindMapController = await mod.initMindMap(container, {
+      getChecked: () => checked,
+      onToggle: (id) => toggleTopic(id),
+      getTheme: () => document.documentElement.dataset.theme || "dark",
+    });
+  } catch (err) {
+    console.error("Mind map failed to load:", err);
+    container.classList.add("mm-error");
+    container.textContent = "The mind map could not be loaded (WebGL or network required).";
+    mindMapController = null;
+  }
+  return mindMapController;
+}
+
+function syncMindMapVisibility(activeView) {
+  if (activeView === "python" && pythonView === "mindmap") {
+    ensureMindMap().then((controller) => controller?.resume());
+  } else {
+    mindMapController?.pause();
+  }
+}
+
 document.getElementById("panel-toggle-status").addEventListener("click", () => {
   if (selectedTopicId) toggleTopic(selectedTopicId);
 });
@@ -422,6 +478,7 @@ function applyTheme(theme) {
   try {
     localStorage.setItem("pylearn.theme", next);
   } catch {}
+  mindMapController?.refreshTheme();
 }
 
 applyTheme(document.documentElement.dataset.theme || "dark");
@@ -460,6 +517,7 @@ function setView(name) {
   });
   topbarTitle.textContent = titles[active];
   setMenu(false);
+  syncMindMapVisibility(active);
 }
 
 function setMenu(open) {
@@ -513,5 +571,12 @@ renderDashboard();
 renderRoadmap("python");
 renderRoadmap("network");
 renderRoadmap("automation");
+
+// Wire the Roadmap / Mind Map visualisation toggle (Python only).
+document.querySelectorAll(".view-switch-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setPythonView(btn.dataset.pymode));
+});
+applyPythonViewUI();
+
 setView(location.hash.slice(1));
 loadState();
