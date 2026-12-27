@@ -170,6 +170,11 @@ button {
   color: var(--muted);
 }
 
+.nav-icon-language {
+  width: 18px;
+  height: 18px;
+}
+
 .nav-item[aria-current="page"] .nav-icon {
   color: var(--accent);
 }
