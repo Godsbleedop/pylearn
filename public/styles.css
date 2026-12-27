@@ -575,6 +575,7 @@ button {
 }
 
 .node-mark {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
@@ -588,6 +589,13 @@ button {
     background 180ms var(--ease),
     border-color 180ms var(--ease),
     transform 180ms var(--ease);
+}
+
+/* Larger tap target for toggling without opening the details panel. */
+.node-mark::after {
+  position: absolute;
+  inset: -10px;
+  content: "";
 }
 
 .node-check {

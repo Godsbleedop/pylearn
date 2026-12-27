@@ -285,9 +285,10 @@ function makeTopicNode(topic, roadmapId, path) {
 
   node.append(mark, text);
   const detailed = { ...topic, roadmap: roadmapId, path };
-  node.addEventListener("click", () => {
+  node.addEventListener("click", (event) => {
+    const clickedMark = Boolean(event.target.closest(".node-mark"));
     toggleTopic(topic.id);
-    showTopicDetails(detailed);
+    if (!clickedMark) showTopicDetails(detailed);
   });
   topicNodes.set(topic.id, node);
   return node;
