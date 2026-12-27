@@ -990,7 +990,7 @@ button {
   color: var(--bg);
 }
 
-/* ---------- 3D mind map ---------- */
+/* ---------- 2D mind map ---------- */
 .mindmap {
   position: relative;
   height: min(72vh, 760px);
@@ -1001,70 +1001,145 @@ button {
   border-radius: var(--radius-lg);
 }
 
-.mm-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+.mm-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
-.mm-particles {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  overflow: hidden;
+.mm-svg:active {
+  cursor: grabbing;
+}
+
+.mm-link {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.mm-link.is-highlight {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.mm-link.is-dim {
+  opacity: 0.18;
+}
+
+.mm-node {
+  cursor: pointer;
+}
+
+.mm-node.is-dim {
+  opacity: 0.22;
+}
+
+.mm-box {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.mm-node-root .mm-box {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.mm-node-level .mm-box {
+  fill: var(--secondary);
+}
+
+.mm-node.is-selected .mm-box {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.mm-node.is-neighbor .mm-box {
+  stroke: var(--accent);
+}
+
+.mm-node-label {
+  fill: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
   pointer-events: none;
 }
 
-.mm-particle {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: var(--muted);
-  opacity: 0.3;
-  animation: mm-drift 6s ease-in-out infinite;
+.mm-node-root .mm-node-label {
+  fill: var(--bg);
+  font-weight: 600;
 }
 
-@keyframes mm-drift {
-  0%, 100% { opacity: 0.12; }
-  50% { opacity: 0.4; }
-}
-
-.mm-labels {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.mm-label {
-  position: absolute;
-  top: 0;
-  left: 0;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--text-secondary);
-  font-size: 11px;
-  line-height: 1.6;
-  will-change: transform;
-}
-
-.mm-label-category {
-  color: var(--text);
+.mm-node-level .mm-node-label,
+.mm-node-category .mm-node-label {
+  fill: var(--text);
   font-weight: 500;
 }
 
-.mm-label-root {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-  font-weight: 600;
+.mm-node-topic .mm-node-label {
+  fill: var(--text-secondary);
+}
+
+.mm-node-topic.is-selected .mm-node-label,
+.mm-node-topic.is-neighbor .mm-node-label {
+  fill: var(--text);
+}
+
+.mm-node-topic.is-checked .mm-node-label {
+  fill: var(--text);
+}
+
+.mm-caret {
+  fill: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.mm-caret-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.mm-hit {
+  fill: var(--secondary);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.mm-node-topic:hover .mm-hit,
+.mm-node-topic.is-selected .mm-hit {
+  opacity: 0.55;
+}
+
+.mm-mark {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.mm-node-topic.is-checked .mm-mark {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.mm-check {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mm-node-topic.is-checked .mm-check {
+  opacity: 1;
 }
 
 .mm-toolbar {
@@ -1191,24 +1266,6 @@ button {
   z-index: 3;
   color: var(--muted);
   font-size: 11px;
-  pointer-events: none;
-}
-
-.mm-tooltip {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 5;
-  max-width: 240px;
-  padding: 4px 9px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   pointer-events: none;
 }
 
@@ -1356,8 +1413,12 @@ button {
 
 @media (max-width: 640px) {
   .mindmap {
-    height: 62vh;
+    height: 68vh;
     min-height: 420px;
+  }
+
+  .mm-hint {
+    display: none;
   }
 
   .mm-info {
@@ -1372,11 +1433,17 @@ button {
     left: 8px;
     width: min(320px, calc(100% - 16px));
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .mm-particle {
-    animation: none;
-    opacity: 0.2;
+  .mm-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mm-search {
+    height: 40px;
+  }
+
+  .mm-info-toggle {
+    min-height: 44px;
   }
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pylearn-roadmap",
+  "name": "learnmap",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-21",
   "assets": {
@@ -9,10 +9,10 @@
   "kv_namespaces": [
     {
       "binding": "PROGRESS",
-      "id": "00000000000000000000000000000000"
+      "id": "1d3da72db26540a78bdb2e77acc327a5"
     }
   ],
   "vars": {
-    "ACCESS_CODE": "CHANGE_ME"
+    "ACCESS_CODE": "dadashalom2004"
   }
 }

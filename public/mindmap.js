@@ -1,146 +1,98 @@
-// Interactive 3D spherical mind map for the Python roadmap.
-// Loads the 3d-force-graph library on demand (via CDN) so the core app keeps working offline.
-//
-// It reuses the exact same roadmap data as the roadmap view (public/roadmaps.js) and the
-// exact same progress state (the `checked` object owned by app.js), so completion status
-// stays in sync between the two views without duplicating any data.
+// Interactive 2D mind map for the Python roadmap.
+// Self-contained SVG tree with pan/zoom, no external library and no WebGL.
+// It reuses the roadmap data from public/roadmaps.js and the shared `checked`
+// progress object owned by app.js, so both views stay in sync.
 
-import { roadmaps } from "./roadmaps.js";
+import { roadmaps } from "./roadmaps.js?v=2";
 
 const ROOT_ID = "py-root";
-const CDN = "https://esm.sh/3d-force-graph@1.73.3";
 
-// Spherical layout tuning
-const CAT_R = 60; // category shell radius
-const TOPIC_R = 66; // topic shell radius
-const SPHERE_BLEND = 0.35; // fraction of the way toward the shell each tick
-const LINK_ROOT_CAT = 55;
-const LINK_CAT_TOPIC = 16;
-const CHARGE = -50;
-const JITTER = 5;
+const ROW_HEIGHT = 28;
+const NODE_HEIGHT = { root: 34, level: 30, category: 28, topic: 26 };
+const NODE_WIDTH = { root: 96, level: 150, category: 230, topic: 340 };
+const NODE_X = { root: 0, level: 170, category: 400, topic: 720 };
+const MIN_ZOOM = 0.15;
+const MAX_ZOOM = 3;
 
-// Labels
-const ZOOM_LABEL_THRESHOLD = 150; // camera distance at which topic labels appear
-const MAX_ZOOM_LABELS = 45;
+const clamps = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function webglSupported() {
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(
-      window.WebGLRenderingContext &&
-      (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
-    );
-  } catch {
-    return false;
-  }
-}
-
-const reducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Evenly distribute points on a sphere (fibonacci lattice) for a tidy starting layout.
-function fibonacciSphere(count, radius) {
-  const pts = [];
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < count; i++) {
-    const y = 1 - (i / Math.max(count - 1, 1)) * 2;
-    const r = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = golden * i;
-    pts.push({
-      x: Math.cos(theta) * r * radius,
-      y: y * radius,
-      z: Math.sin(theta) * r * radius,
-    });
-  }
-  return pts;
-}
-
-function palette(theme) {
-  if (theme === "light") {
-    return {
-      bg: "#f7f8fa",
-      root: "#15171b",
-      category: "#6f5fe8",
-      topic: "#7b8290",
-      done: "#6f5fe8",
-      highlight: "#15171b",
-      neighbor: "#6f5fe8",
-      related: "#a6adba",
-      dim: "#dde2ea",
-      link: "#c2c9d4",
-      linkHighlight: "#6f5fe8",
-      linkDim: "#e9ecf2",
-      label: "#3a3f4b",
-    };
-  }
-  return {
-    bg: "#0a0b0e",
-    root: "#f1f1f3",
-    category: "#a89ff7",
-    topic: "#7e8089",
-    done: "#8b7cf6",
-    highlight: "#ffffff",
-    neighbor: "#a89ff7",
-    related: "#64656f",
-    dim: "#24262d",
-    link: "#34363f",
-    linkHighlight: "#8b7cf6",
-    linkDim: "#191b20",
-    label: "#c9cbd2",
-  };
-}
-
-// Build the graph (nodes + links) from the existing Python tree data.
 function buildGraph() {
   const py = roadmaps.find((r) => r.id === "python");
   const nodes = [];
-  const links = [];
+  const byId = new Map();
 
-  const root = {
+  const add = (node) => {
+    node.children = [];
+    nodes.push(node);
+    byId.set(node.id, node);
+    return node;
+  };
+
+  const root = add({
     id: ROOT_ID,
-    label: "PYTHON",
+    label: "Python",
     group: "root",
     levelLabel: "",
     parentId: null,
-    categoryId: null,
-    depth: 0,
     alt: false,
-  };
-  nodes.push(root);
+  });
 
   for (const level of py.tree) {
+    const levelNode = add({
+      id: level.id,
+      label: level.label,
+      group: "level",
+      levelLabel: level.label,
+      parentId: root.id,
+      alt: false,
+    });
+    root.children.push(levelNode.id);
+
     for (const branch of level.children) {
-      const category = {
+      const category = add({
         id: branch.id,
         label: branch.label,
         group: "category",
         levelLabel: level.label,
-        parentId: ROOT_ID,
-        categoryId: null,
-        depth: 1,
+        parentId: levelNode.id,
         alt: false,
-      };
-      nodes.push(category);
-      links.push({ id: `${ROOT_ID}|${category.id}`, source: root, target: category });
+      });
+      levelNode.children.push(category.id);
 
       for (const topic of branch.children) {
-        const node = {
+        const topicNode = add({
           id: topic.id,
           label: topic.label,
           group: "topic",
           levelLabel: level.label,
           parentId: category.id,
-          categoryId: category.id,
-          depth: 2,
           alt: !!topic.alt,
-        };
-        nodes.push(node);
-        links.push({ id: `${category.id}|${node.id}`, source: category, target: node });
+        });
+        category.children.push(topicNode.id);
       }
     }
   }
 
-  return { nodes, links };
+  const topics = nodes.filter((n) => n.group === "topic");
+  const categories = nodes.filter((n) => n.group === "category");
+
+  const countTopics = (id) => {
+    const node = byId.get(id);
+    if (node.group === "topic") return 1;
+    return node.children.reduce((sum, child) => sum + countTopics(child), 0);
+  };
+  const topicCounts = new Map(nodes.map((n) => [n.id, countTopics(n.id)]));
+
+  return { nodes, byId, root, topics, categories, topicCounts };
+}
+
+function svgEl(tag, attrs = {}, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    node.setAttribute(key, value);
+  }
+  if (text != null) node.textContent = text;
+  return node;
 }
 
 function el(tag, className, text) {
@@ -163,69 +115,18 @@ const SVG = {
 };
 
 export async function initMindMap(container, api) {
-  if (!webglSupported()) {
-    throw new Error("WebGL is not available in this browser.");
-  }
+  const graph = buildGraph();
+  const { byId, root, topics, categories, topicCounts } = graph;
 
-  const { nodes, links } = buildGraph();
-  const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const linkById = new Map(links.map((l) => [l.id, l]));
-
-  const categories = nodes.filter((n) => n.group === "category");
-  const topics = nodes.filter((n) => n.group === "topic");
-  const root = nodeById.get(ROOT_ID);
-
-  // Parent / child relationships (derived from the same data, not duplicated).
-  const childrenOf = (id) => {
-    const out = [];
-    for (const l of links) {
-      if (l.source.id === id) out.push(l.target.id);
-      else if (l.target.id === id) out.push(l.source.id);
-    }
-    return out;
-  };
-  const childrenMap = new Map();
-  for (const l of links) {
-    if (!childrenMap.has(l.source.id)) childrenMap.set(l.source.id, []);
-    childrenMap.get(l.source.id).push(l.target.id);
-  }
-  const siblingsOf = (node) => {
-    if (node.group === "category") return categories.map((c) => c.id);
-    if (node.group === "topic") return childrenMap.get(node.categoryId) || [];
-    return [];
-  };
-
-  // Seed deterministic-ish starting positions before handing to the force engine.
-  const catPos = fibonacciSphere(categories.length, CAT_R);
-  categories.forEach((c, i) => {
-    c.x = catPos[i].x;
-    c.y = catPos[i].y;
-    c.z = catPos[i].z;
-  });
-  root.x = root.y = root.z = 0;
-  root.fx = root.fy = root.fz = 0;
-  for (const n of topics) {
-    const parent = nodeById.get(n.parentId);
-    const d = Math.hypot(parent.x, parent.y, parent.z) || 1;
-    n.x = (parent.x / d) * TOPIC_R + (Math.random() - 0.5) * JITTER;
-    n.y = (parent.y / d) * TOPIC_R + (Math.random() - 0.5) * JITTER;
-    n.z = (parent.z / d) * TOPIC_R + (Math.random() - 0.5) * JITTER;
-  }
-
-  // ---- Load the 3D library ----
-  let ForceGraph3D;
-  try {
-    ForceGraph3D = (await import(CDN)).default;
-  } catch (err) {
-    throw new Error("Could not load the 3D mind map library. Check your connection and try again.");
-  }
-
-  // ---- Build DOM ----
   container.innerHTML = "";
+  container.classList.remove("mm-error");
 
-  const canvasEl = el("div", "mm-canvas");
-  const labelsLayer = el("div", "mm-labels");
-  const particles = el("div", "mm-particles");
+  const svg = svgEl("svg", { class: "mm-svg", role: "img", "aria-label": "Python roadmap mind map" });
+  const viewport = svgEl("g", { class: "mm-viewport" });
+  const linksLayer = svgEl("g", { class: "mm-links" });
+  const nodesLayer = svgEl("g", { class: "mm-nodes" });
+  viewport.append(linksLayer, nodesLayer);
+  svg.append(viewport);
 
   const toolbar = el("div", "mm-toolbar");
   const searchBox = el("label", "mm-search");
@@ -248,14 +149,14 @@ export async function initMindMap(container, api) {
     b.innerHTML = icon;
     return b;
   };
-  const resetBtn = btn("reset", "Reset camera", SVG.reset);
+  const resetBtn = btn("reset", "Reset view", SVG.reset);
   const fitBtn = btn("fit", "Zoom to fit", SVG.fit);
   const focusBtn = btn("focus", "Focus selected", SVG.focus);
   const clearBtn = btn("clear", "Clear selection", SVG.close);
   actions.append(resetBtn, fitBtn, focusBtn, clearBtn);
   toolbar.append(searchBox, searchResults, actions);
 
-  const hint = el("div", "mm-hint", "Drag to rotate · Scroll to zoom · Right-drag to pan");
+  const hint = el("div", "mm-hint", "Drag to pan · Scroll or pinch to zoom · Click ▸ to collapse");
 
   const info = el("div", "mm-info");
   info.hidden = true;
@@ -288,194 +189,520 @@ export async function initMindMap(container, api) {
   infoToggle.type = "button";
   info.append(infoHead, infoMeta, infoDesc, facts, infoRelated, infoToggle);
 
-  const tooltip = el("div", "mm-tooltip");
-  tooltip.hidden = true;
-
-  container.append(particles, canvasEl, labelsLayer, toolbar, hint, info, tooltip);
-
-  // Decorative ambient particles (solid colours, no gradients).
-  const particleCount = reducedMotion() ? 0 : 55;
-  for (let i = 0; i < particleCount; i++) {
-    const p = el("span", "mm-particle");
-    p.style.left = `${Math.random() * 100}%`;
-    p.style.top = `${Math.random() * 100}%`;
-    p.style.animationDelay = `${(Math.random() * 6).toFixed(2)}s`;
-    particles.append(p);
-  }
+  container.append(svg, toolbar, hint, info);
 
   // ---- State ----
-  let colors = palette(api.getTheme());
+  const collapsed = new Set();
   const state = {
     selectedId: null,
     selectedNode: null,
-    nodeLevel: new Map(),
-    linkLevel: new Map(),
+    highlight: null,
     searchMatches: null,
-    searchQuery: "",
-    showTopicLabels: false,
-    paused: false,
-    dirty: false,
-    ready: false,
-    zoomIn: false,
+    suppressClick: false,
   };
-
-  // ---- Create the graph ----
-  const graph = ForceGraph3D()(canvasEl);
-  graph.showNavInfo(false);
-  graph.enableNodeDrag(false);
+  const view = { k: 0.85, tx: 24, ty: 24 };
+  const nodeEls = new Map();
+  const linkEls = new Map();
+  let layoutMap = new Map();
+  let maxX = 1000;
 
   const isChecked = (id) => Boolean(api.getChecked()[id]);
 
-  const baseColor = (node) => {
-    if (node.group === "root") return colors.root;
-    if (node.group === "category") return colors.category;
-    return isChecked(node.id) ? colors.done : colors.topic;
-  };
+  function applyView() {
+    viewport.setAttribute(
+      "transform",
+      `translate(${view.tx.toFixed(1)} ${view.ty.toFixed(1)}) scale(${view.k.toFixed(4)})`
+    );
+  }
 
-  graph.backgroundColor(colors.bg);
-  graph.nodeRelSize(3.2);
-  graph.nodeVal((node) => {
-    let s = node.group === "root" ? 2.4 : node.group === "category" ? 1.15 : 0.5;
-    if (isChecked(node.id)) s *= 1.2;
-    if (node.id === state.selectedId) s *= 1.3;
-    return s;
-  });
-  graph.nodeColor((node) => {
-    if (state.searchMatches) {
-      return state.searchMatches.has(node.id) ? baseColor(node) : colors.dim;
-    }
-    if (state.selectedId) {
-      const lvl = state.nodeLevel.get(node.id);
-      if (lvl === 0) return colors.highlight;
-      if (lvl === 1) return colors.neighbor;
-      if (lvl === 2) return colors.related;
-      return colors.dim;
-    }
-    return baseColor(node);
-  });
-  graph.linkColor((link) => {
-    if (state.selectedId) {
-      return state.linkLevel.get(link.id) === 0 ? colors.linkHighlight : colors.linkDim;
-    }
-    if (state.searchMatches) return colors.linkDim;
-    return colors.link;
-  });
-  graph.linkWidth((link) => {
-    if (state.selectedId && state.linkLevel.get(link.id) === 0) return 1.4;
-    return 0.5;
-  });
+  function layout() {
+    layoutMap = new Map();
+    let cursor = 0;
 
-  // ---- Forces: constrain layout to a sphere ----
-  // A hard-ish radial projection keeps every node on its shell while the charge and
-  // link forces handle the *angular* arrangement (spreading + parent/child clustering).
-  const sphereForce = () => {
-    let forceNodes = [];
-    const force = () => {
-      for (const n of forceNodes) {
-        if (n.id === ROOT_ID) continue;
-        const target = n.group === "category" ? CAT_R : TOPIC_R;
-        const len = Math.hypot(n.x, n.y, n.z) || 1e-4;
-        const scale = (len + (target - len) * SPHERE_BLEND) / len;
-        n.x *= scale;
-        n.y *= scale;
-        n.z *= scale;
+    const visit = (node, depth) => {
+      const item = {
+        node,
+        depth,
+        x: NODE_X[node.group],
+        width: NODE_WIDTH[node.group],
+        height: NODE_HEIGHT[node.group],
+        y: 0,
+      };
+      const children = collapsed.has(node.id)
+        ? []
+        : node.children.map((id) => byId.get(id));
+
+      if (!children.length) {
+        item.y = cursor;
+        cursor += ROW_HEIGHT;
+      } else {
+        const childItems = children.map((child) => visit(child, depth + 1));
+        item.y = (childItems[0].y + childItems[childItems.length - 1].y) / 2;
       }
+      if (node.id === ROOT_ID) item.y = 0;
+      layoutMap.set(node.id, item);
+      return item;
     };
-    force.initialize = (ns) => {
-      forceNodes = ns;
-    };
-    return force;
-  };
 
-  graph.d3Force("center", null);
-  graph.d3Force("sphere", sphereForce());
-  const linkForce = graph.d3Force("link");
-  if (linkForce && typeof linkForce.distance === "function") {
-    linkForce.distance((link) => {
-      const s = link.source;
-      const t = link.target;
-      if (s.id === ROOT_ID || t.id === ROOT_ID) return LINK_ROOT_CAT;
-      return LINK_CAT_TOPIC;
+    visit(root, 0);
+    maxX = 0;
+    for (const item of layoutMap.values()) {
+      maxX = Math.max(maxX, item.x + item.width);
+    }
+    return { height: Math.max(cursor, ROW_HEIGHT) };
+  }
+
+  function makeNodeElement(item) {
+    const { node } = item;
+    const h = item.height;
+    const g = svgEl("g", {
+      class: `mm-node mm-node-${node.group}`,
+      "data-id": node.id,
+      transform: `translate(${item.x} ${item.y.toFixed(1)})`,
+    });
+    const title = svgEl("title", {}, node.label);
+    g.append(title);
+
+    if (node.group === "topic") {
+      const hit = svgEl("rect", {
+        class: "mm-hit",
+        x: 0,
+        y: -h / 2,
+        width: item.width,
+        height: h,
+        rx: 4,
+      });
+      const mark = svgEl("circle", { class: "mm-mark", cx: 12, cy: 0, r: 7 });
+      const check = svgEl("path", {
+        class: "mm-check",
+        d: "M8.5 0.5 L11 3 L15.5 -2",
+      });
+      const label = svgEl("text", { class: "mm-node-label", x: 28, y: 4 }, node.label);
+      g.append(hit, mark, check, label);
+      g.addEventListener("click", () => {
+        if (state.suppressClick) return;
+        setSelection(node);
+      });
+    } else {
+      const box = svgEl("rect", {
+        class: "mm-box",
+        x: 0,
+        y: -h / 2,
+        width: item.width,
+        height: h,
+        rx: 7,
+      });
+      g.append(box);
+
+      if (node.group === "root") {
+        const label = svgEl(
+          "text",
+          {
+            class: "mm-node-label mm-root-label",
+            x: item.width / 2,
+            y: 4,
+            "text-anchor": "middle",
+          },
+          node.label
+        );
+        g.append(label);
+      } else {
+        const expanded = !collapsed.has(node.id);
+        const caretHit = svgEl("rect", {
+          class: "mm-caret-hit",
+          x: 0,
+          y: -h / 2,
+          width: 24,
+          height: h,
+        });
+        const caret = svgEl(
+          "text",
+          { class: "mm-caret", x: 13, y: 4 },
+          expanded ? "▾" : "▸"
+        );
+        const label = svgEl("text", { class: "mm-node-label", x: 26, y: 4 }, node.label);
+        caretHit.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (state.suppressClick) return;
+          toggleCollapse(node.id);
+        });
+        g.append(caretHit, caret, label);
+      }
+
+      g.addEventListener("click", () => {
+        if (state.suppressClick) return;
+        setSelection(node);
+      });
+    }
+
+    return g;
+  }
+
+  function makeLinkElement(childId, parentId) {
+    const parent = layoutMap.get(parentId);
+    const child = layoutMap.get(childId);
+    if (!parent || !child) return null;
+    const x1 = parent.x + parent.width;
+    const y1 = parent.y;
+    const x2 = child.x;
+    const y2 = child.y;
+    const mx = (x1 + x2) / 2;
+    return svgEl("path", {
+      class: "mm-link",
+      d: `M${x1} ${y1.toFixed(1)} C${mx} ${y1.toFixed(1)} ${mx} ${y2.toFixed(1)} ${x2} ${y2.toFixed(1)}`,
     });
   }
-  const charge = graph.d3Force("charge");
-  if (charge && typeof charge.strength === "function") charge.strength(CHARGE);
 
-  graph.graphData({ nodes, links });
-  graph.warmupTicks(20);
+  function renderTree() {
+    layout();
+    linksLayer.replaceChildren();
+    nodesLayer.replaceChildren();
+    nodeEls.clear();
+    linkEls.clear();
 
-  // ---- Camera ----
-  const DEFAULT_CAM = { x: 0, y: 0, z: 300 };
-  graph.cameraPosition(DEFAULT_CAM, { x: 0, y: 0, z: 0 }, 0);
+    // Links first so nodes draw on top.
+    for (const item of layoutMap.values()) {
+      if (item.node.parentId && layoutMap.has(item.node.parentId)) {
+        const link = makeLinkElement(item.node.id, item.node.parentId);
+        if (link) {
+          linkEls.set(item.node.id, link);
+          linksLayer.append(link);
+        }
+      }
+    }
 
-  const controls = graph.controls();
-  if (controls) {
-    controls.autoRotate = !reducedMotion();
-    controls.autoRotateSpeed = 0.55;
+    for (const item of layoutMap.values()) {
+      const nodeEl = makeNodeElement(item);
+      nodeEls.set(item.node.id, nodeEl);
+      nodesLayer.append(nodeEl);
+    }
+
+    applyStateClasses();
   }
 
-  // ---- Interaction callbacks ----
-  let lastClickId = null;
-  let lastClickTime = 0;
+  function applyStateClasses() {
+    const selectedId = state.selectedId;
+    const highlight = state.highlight;
 
-  graph.onNodeClick((node) => {
-    const now = Date.now();
-    if (node.id === lastClickId && now - lastClickTime < 350) {
-      focusNode(node); // double-click -> focus / zoom
-      lastClickId = null;
+    for (const [id, nodeEl] of nodeEls) {
+      const node = byId.get(id);
+      nodeEl.classList.toggle("is-checked", node.group === "topic" && isChecked(id));
+      nodeEl.classList.remove("is-selected", "is-neighbor", "is-related", "is-dim");
+
+      if (state.searchMatches) {
+        if (!state.searchMatches.has(id)) nodeEl.classList.add("is-dim");
+        else if (id === selectedId) nodeEl.classList.add("is-selected");
+        continue;
+      }
+      if (!highlight) continue;
+      if (id === selectedId) nodeEl.classList.add("is-selected");
+      else if (highlight.neighbors.has(id)) nodeEl.classList.add("is-neighbor");
+      else if (highlight.related.has(id)) nodeEl.classList.add("is-related");
+      else nodeEl.classList.add("is-dim");
+    }
+
+    for (const [childId, linkEl] of linkEls) {
+      const child = byId.get(childId);
+      linkEl.classList.remove("is-highlight", "is-dim");
+      if (state.searchMatches) {
+        if (!state.searchMatches.has(childId) && !state.searchMatches.has(child.parentId)) {
+          linkEl.classList.add("is-dim");
+        }
+        continue;
+      }
+      if (!highlight) continue;
+      if (childId === selectedId || child.parentId === selectedId) {
+        linkEl.classList.add("is-highlight");
+      } else {
+        linkEl.classList.add("is-dim");
+      }
+    }
+  }
+
+  // ---- Selection / highlighting ----
+  function setSelection(node) {
+    state.selectedId = node ? node.id : null;
+    state.selectedNode = node || null;
+    computeHighlight(node);
+    updateInfo();
+    applyStateClasses();
+  }
+
+  function computeHighlight(node) {
+    if (!node) {
+      state.highlight = null;
       return;
     }
-    lastClickId = node.id;
-    lastClickTime = now;
-    setSelection(node);
-  });
+    const neighbors = new Set();
+    const related = new Set();
+    if (node.parentId && byId.has(node.parentId)) {
+      neighbors.add(node.parentId);
+      const parent = byId.get(node.parentId);
+      for (const sibling of parent.children) {
+        if (sibling !== node.id) related.add(sibling);
+      }
+    }
+    for (const child of node.children) neighbors.add(child);
+    state.highlight = { neighbors, related };
+  }
 
-  graph.onNodeHover((node) => {
-    if (node) {
-      tooltip.textContent = node.label;
-      tooltip.hidden = false;
+  // ---- Info panel ----
+  function updateInfo() {
+    const node = state.selectedNode;
+    focusBtn.disabled = !node;
+    if (!node) {
+      info.hidden = true;
+      return;
+    }
+    info.hidden = false;
+    infoTitle.textContent = node.label;
+
+    const isTopic = node.group === "topic";
+    const children = node.children;
+
+    const metaParts = [];
+    if (node.group === "root") metaParts.push("The Python learning roadmap");
+    else if (node.group === "level") metaParts.push(`Level · ${node.label}`);
+    else if (node.group === "category") metaParts.push(`Category · ${node.levelLabel}`);
+    else {
+      const parent = byId.get(node.parentId);
+      metaParts.push(parent ? parent.label : "Python");
+      metaParts.push(node.levelLabel);
+      if (node.alt) metaParts.push("alternative");
+    }
+    infoMeta.textContent = metaParts.join(" · ");
+
+    if (node.group === "root") {
+      infoDesc.textContent = `${topics.length} topics across ${categories.length} categories.`;
+    } else if (node.group === "level") {
+      infoDesc.textContent = `${children.length} categories · ${topicCounts.get(node.id)} topics in this level.`;
+    } else if (node.group === "category") {
+      infoDesc.textContent = `${children.length} topics · ${node.levelLabel} level.`;
     } else {
-      tooltip.hidden = true;
+      infoDesc.textContent = `${node.levelLabel} level topic within ${
+        (byId.get(node.parentId) || {}).label || "Python"
+      }.`;
     }
-  });
 
-  graph.onBackgroundClick(() => setSelection(null));
-
-  let pointerX = 0;
-  let pointerY = 0;
-  canvasEl.addEventListener("pointermove", (e) => {
-    const rect = canvasEl.getBoundingClientRect();
-    pointerX = e.clientX - rect.left;
-    pointerY = e.clientY - rect.top;
-    if (!tooltip.hidden) {
-      tooltip.style.left = `${pointerX + 12}px`;
-      tooltip.style.top = `${pointerY + 12}px`;
+    infoLevel.textContent = node.levelLabel || "—";
+    if (isTopic) {
+      infoStatus.textContent = isChecked(node.id) ? "Completed" : "Not started";
+      infoToggle.hidden = false;
+      infoToggle.textContent = isChecked(node.id) ? "Undo" : "Mark complete";
+    } else {
+      const done = children.filter((id) => isChecked(id)).length;
+      infoStatus.textContent =
+        node.group === "category"
+          ? `${done} of ${children.length} topics complete`
+          : `${topicCounts.get(node.id)} topics`;
+      infoToggle.hidden = true;
     }
-  });
+    infoChildren.textContent = String(children.length);
 
-  // Pause auto-rotate while the user is interacting, resume after idle.
-  let idleTimer = null;
-  const wakeAutoRotate = () => {
-    if (controls) controls.autoRotate = false;
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      if (controls && !reducedMotion()) controls.autoRotate = true;
-    }, 4000);
+    let relatedIds;
+    if (node.id === ROOT_ID) relatedIds = root.children;
+    else if (node.parentId) {
+      relatedIds = (byId.get(node.parentId)?.children || []).filter((id) => id !== node.id);
+    } else relatedIds = [];
+    const relatedNames = relatedIds
+      .slice(0, 8)
+      .map((id) => byId.get(id)?.label)
+      .filter(Boolean);
+    relatedList.innerHTML = "";
+    if (relatedNames.length) {
+      relatedNames.forEach((label) => relatedList.append(el("span", "mm-chip", label)));
+    } else {
+      relatedList.append(el("span", "mm-info-none", "None"));
+    }
+  }
+
+  // ---- Collapse / expand ----
+  function toggleCollapse(id) {
+    if (collapsed.has(id)) collapsed.delete(id);
+    else collapsed.add(id);
+    renderTree();
+    if (state.selectedId && !layoutMap.has(state.selectedId)) {
+      // Keep the info panel, just stop showing it as selected on screen.
+    }
+  }
+
+  // ---- View helpers ----
+  function containerSize() {
+    return {
+      w: container.clientWidth || 800,
+      h: container.clientHeight || 600,
+    };
+  }
+
+  function resetView() {
+    layout();
+    const { w } = containerSize();
+    view.k = clamps((w - 32) / Math.max(maxX, 1), 0.3, 1);
+    view.tx = 16;
+    view.ty = 16;
+    applyView();
+  }
+
+  function fitView() {
+    layout();
+    if (!layoutMap.size) return;
+    let minX = Infinity;
+    let maxXPos = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const item of layoutMap.values()) {
+      minX = Math.min(minX, item.x);
+      maxXPos = Math.max(maxXPos, item.x + item.width);
+      minY = Math.min(minY, item.y - item.height / 2);
+      maxY = Math.max(maxY, item.y + item.height / 2);
+    }
+    const { w, h } = containerSize();
+    const bw = Math.max(maxXPos - minX, 1);
+    const bh = Math.max(maxY - minY, 1);
+    view.k = clamps(Math.min((w - 24) / bw, (h - 24) / bh), MIN_ZOOM, MAX_ZOOM);
+    view.tx = (w - bw * view.k) / 2 - minX * view.k;
+    view.ty = (h - bh * view.k) / 2 - minY * view.k;
+    applyView();
+  }
+
+  function centerOn(node) {
+    const item = layoutMap.get(node.id);
+    if (!item) return;
+    const { w, h } = containerSize();
+    const k = Math.max(view.k, 0.9);
+    view.k = k;
+    view.tx = w / 2 - (item.x + item.width / 2) * k;
+    view.ty = h / 2 - item.y * k;
+    applyView();
+  }
+
+  function zoomAt(px, py, factor) {
+    const nextK = clamps(view.k * factor, MIN_ZOOM, MAX_ZOOM);
+    const worldX = (px - view.tx) / view.k;
+    const worldY = (py - view.ty) / view.k;
+    view.k = nextK;
+    view.tx = px - worldX * nextK;
+    view.ty = py - worldY * nextK;
+    applyView();
+  }
+
+  // ---- Pan / zoom interaction ----
+  const pointers = new Map();
+  let drag = null;
+  let pinch = null;
+  let suppressTimer = null;
+
+  const markSuppressed = () => {
+    state.suppressClick = true;
+    clearTimeout(suppressTimer);
+    suppressTimer = setTimeout(() => {
+      state.suppressClick = false;
+    }, 60);
   };
-  canvasEl.addEventListener("pointerdown", wakeAutoRotate);
-  canvasEl.addEventListener("wheel", wakeAutoRotate, { passive: true });
+
+  svg.addEventListener("pointerdown", (event) => {
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    try {
+      svg.setPointerCapture(event.pointerId);
+    } catch {}
+    state.suppressClick = false;
+    if (pointers.size === 1) {
+      drag = {
+        startX: event.clientX,
+        startY: event.clientY,
+        tx: view.tx,
+        ty: view.ty,
+        moved: false,
+      };
+      pinch = null;
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      drag = null;
+      pinch = {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+        k: view.k,
+        tx: view.tx,
+        ty: view.ty,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+    }
+  });
+
+  svg.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointers.size === 2 && pinch) {
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      const ratio = dist / pinch.dist;
+      const rect = svg.getBoundingClientRect();
+      const oldMidX = pinch.midX - rect.left;
+      const oldMidY = pinch.midY - rect.top;
+      const newMidX = (pts[0].x + pts[1].x) / 2 - rect.left;
+      const newMidY = (pts[0].y + pts[1].y) / 2 - rect.top;
+      const nextK = clamps(pinch.k * ratio, MIN_ZOOM, MAX_ZOOM);
+      const worldX = (oldMidX - pinch.tx) / pinch.k;
+      const worldY = (oldMidY - pinch.ty) / pinch.k;
+      view.k = nextK;
+      view.tx = newMidX - worldX * nextK;
+      view.ty = newMidY - worldY * nextK;
+      applyView();
+    } else if (drag && pointers.size === 1) {
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved) {
+        view.tx = drag.tx + dx;
+        view.ty = drag.ty + dy;
+        applyView();
+      }
+    }
+  });
+
+  const endPointer = (event) => {
+    if (drag && drag.moved) markSuppressed();
+    pointers.delete(event.pointerId);
+    if (pointers.size === 0) {
+      drag = null;
+      pinch = null;
+    } else if (pointers.size === 1) {
+      const point = [...pointers.values()][0];
+      drag = {
+        startX: point.x,
+        startY: point.y,
+        tx: view.tx,
+        ty: view.ty,
+        moved: false,
+      };
+      pinch = null;
+    }
+  };
+  svg.addEventListener("pointerup", endPointer);
+  svg.addEventListener("pointercancel", endPointer);
+
+  svg.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      zoomAt(event.clientX - rect.left, event.clientY - rect.top, factor);
+    },
+    { passive: false }
+  );
 
   // ---- Toolbar actions ----
   resetBtn.addEventListener("click", () => {
-    graph.cameraPosition(DEFAULT_CAM, { x: 0, y: 0, z: 0 }, 800);
-    if (controls) {
-      controls.target.set(0, 0, 0);
-      controls.autoRotate = !reducedMotion();
-    }
+    resetView();
   });
-  fitBtn.addEventListener("click", () => graph.zoomToFit(700, 60));
+  fitBtn.addEventListener("click", () => fitView());
   focusBtn.addEventListener("click", () => {
-    if (state.selectedNode) focusNode(state.selectedNode);
+    if (state.selectedNode) {
+      ensureVisible(state.selectedNode.id);
+      centerOn(state.selectedNode);
+    }
   });
   clearBtn.addEventListener("click", () => {
     clearSearch();
@@ -495,340 +722,87 @@ export async function initMindMap(container, api) {
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => runSearch(searchInput.value), 120);
   });
-  searchInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") clearSearch();
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") clearSearch();
   });
+
+  function ensureVisible(id) {
+    let changed = false;
+    let node = byId.get(id);
+    while (node && node.parentId) {
+      if (collapsed.has(node.parentId)) {
+        collapsed.delete(node.parentId);
+        changed = true;
+      }
+      node = byId.get(node.parentId);
+    }
+    if (changed) renderTree();
+  }
 
   function runSearch(query) {
     const q = query.trim().toLowerCase();
-    state.searchQuery = q;
     if (!q) {
       clearSearch();
       return;
     }
-    const matches = nodes.filter((n) => n.label.toLowerCase().includes(q));
+    const matches = [...byId.values()].filter((n) => n.label.toLowerCase().includes(q));
     state.searchMatches = new Set(matches.map((n) => n.id));
 
     searchResults.innerHTML = "";
     searchResults.hidden = matches.length === 0;
     const shown = matches.slice(0, 30);
-    shown.forEach((m) => {
-      const item = el("button", "mm-search-result", m.label);
+    shown.forEach((match) => {
+      const item = el("button", "mm-search-result", match.label);
       item.type = "button";
       item.addEventListener("click", () => {
         clearSearch();
-        setSelection(m);
-        focusNode(m);
+        ensureVisible(match.id);
+        setSelection(match);
+        centerOn(match);
       });
       searchResults.append(item);
     });
     if (matches.length > shown.length) {
-      searchResults.append(el("div", "mm-search-more", `+${matches.length - shown.length} more`));
+      searchResults.append(
+        el("div", "mm-search-more", `+${matches.length - shown.length} more`)
+      );
     }
-
-    rebuildLabelSet();
-    applyVisuals();
+    applyStateClasses();
   }
 
   function clearSearch() {
-    state.searchQuery = "";
     state.searchMatches = null;
     searchInput.value = "";
     searchResults.hidden = true;
     searchResults.innerHTML = "";
-    rebuildLabelSet();
-    applyVisuals();
-  }
-
-  // ---- Selection / highlighting ----
-  function setSelection(node) {
-    state.selectedId = node ? node.id : null;
-    state.selectedNode = node || null;
-    computeHighlight(node);
-    updateInfo();
-    rebuildLabelSet();
-    applyVisuals();
-  }
-
-  function computeHighlight(node) {
-    state.nodeLevel = new Map();
-    state.linkLevel = new Map();
-    if (!node) return;
-
-    state.nodeLevel.set(node.id, 0);
-
-    if (node.parentId && nodeById.has(node.parentId)) {
-      state.nodeLevel.set(node.parentId, 1);
-      const l = linkById.get(`${node.parentId}|${node.id}`) || linkById.get(`${node.id}|${node.parentId}`);
-      if (l) state.linkLevel.set(l.id, 0);
-    }
-
-    for (const childId of childrenMap.get(node.id) || []) {
-      state.nodeLevel.set(childId, 1);
-      const l = linkById.get(`${node.id}|${childId}`) || linkById.get(`${childId}|${node.id}`);
-      if (l) state.linkLevel.set(l.id, 0);
-    }
-
-    for (const sib of siblingsOf(node)) {
-      if (sib !== node.id) state.nodeLevel.set(sib, 2);
-    }
-  }
-
-  // ---- Info panel ----
-  function updateInfo() {
-    const node = state.selectedNode;
-    focusBtn.disabled = !node;
-    if (!node) {
-      info.hidden = true;
-      return;
-    }
-    info.hidden = false;
-    infoTitle.textContent = node.label;
-
-    const isTopic = node.group === "topic";
-    const children = childrenMap.get(node.id) || [];
-
-    const metaParts = [];
-    if (node.group === "root") metaParts.push("The Python learning universe");
-    else if (node.group === "category") metaParts.push(`Category · ${node.levelLabel}`);
-    else {
-      const parent = nodeById.get(node.parentId);
-      metaParts.push(parent ? parent.label : "Python");
-      metaParts.push(node.levelLabel);
-      if (node.alt) metaParts.push("alternative");
-    }
-    infoMeta.textContent = metaParts.join(" · ");
-
-    // Short description, synthesised from the data (no per-topic hardcoded copy).
-    if (node.group === "root") {
-      infoDesc.textContent = `${topics.length} topics across ${categories.length} categories.`;
-    } else if (node.group === "category") {
-      infoDesc.textContent = `${children.length} topics · ${node.levelLabel} level.`;
-    } else {
-      infoDesc.textContent = `${node.levelLabel} level topic within ${
-        (nodeById.get(node.parentId) || {}).label || "Python"
-      }.`;
-    }
-
-    infoLevel.textContent = node.levelLabel || "—";
-    if (isTopic) {
-      infoStatus.textContent = isChecked(node.id) ? "Completed" : "Not started";
-      infoToggle.hidden = false;
-      infoToggle.textContent = isChecked(node.id) ? "Undo" : "Mark complete";
-    } else {
-      const done = children.filter((id) => isChecked(id)).length;
-      infoStatus.textContent = `${done} of ${children.length} topics complete`;
-      infoToggle.hidden = true;
-    }
-    infoChildren.textContent = String(children.length);
-
-    const related = (node.group === "root" ? categories.map((c) => c.id) : siblingsOf(node))
-      .filter((id) => id !== node.id)
-      .slice(0, 8)
-      .map((id) => nodeById.get(id)?.label)
-      .filter(Boolean);
-    relatedList.innerHTML = "";
-    if (related.length) {
-      related.forEach((label) => {
-        relatedList.append(el("span", "mm-chip", label));
-      });
-    } else {
-      relatedList.append(el("span", "mm-info-none", "None"));
-    }
-  }
-
-  // ---- Camera focus ----
-  function focusNode(node) {
-    const dist =
-      node.group === "root" ? 160 : node.group === "category" ? 110 : 70;
-    const cam = graph.camera();
-    const target = controls ? controls.target : { x: 0, y: 0, z: 0 };
-    let dx = cam.position.x - target.x;
-    let dy = cam.position.y - target.y;
-    let dz = cam.position.z - target.z;
-    const len = Math.hypot(dx, dy, dz) || 1;
-    dx /= len;
-    dy /= len;
-    dz /= len;
-    const camPos = {
-      x: node.x + dx * dist,
-      y: node.y + dy * dist,
-      z: node.z + dz * dist,
-    };
-    graph.cameraPosition(camPos, { x: node.x, y: node.y, z: node.z }, 800);
-    if (controls) controls.autoRotate = false;
-  }
-
-  // ---- Visual refresh (node/link colours + sizes) ----
-  function applyVisuals() {
-    if (!state.ready) return;
-    graph.refresh();
-  }
-
-  // ---- DOM labels (projected onto the canvas each frame) ----
-  const labelEls = new Map(); // nodeId -> DOM element
-  let frameCount = 0;
-
-  function desiredLabelIds() {
-    const ids = new Set();
-    ids.add(ROOT_ID);
-    categories.forEach((c) => ids.add(c.id));
-    if (state.selectedId) ids.add(state.selectedId);
-    if (state.searchMatches) state.searchMatches.forEach((id) => ids.add(id));
-
-    if (state.zoomIn && !state.searchMatches) {
-      for (const t of nearestTopics(MAX_ZOOM_LABELS)) ids.add(t.id);
-    }
-    return ids;
-  }
-
-  function nearestTopics(count) {
-    const cam = graph.camera().position;
-    const target = controls ? controls.target : { x: 0, y: 0, z: 0 };
-    const fx = target.x - cam.x;
-    const fy = target.y - cam.y;
-    const fz = target.z - cam.z;
-    const fl = Math.hypot(fx, fy, fz) || 1;
-    return topics
-      .map((n) => {
-        const dx = n.x - cam.x;
-        const dy = n.y - cam.y;
-        const dz = n.z - cam.z;
-        const dot = (dx * fx + dy * fy + dz * fz) / fl;
-        if (dot < 1) return null;
-        return { n, d2: dx * dx + dy * dy + dz * dz };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.d2 - b.d2)
-      .slice(0, count)
-      .map((x) => x.n);
-  }
-
-  function rebuildLabelSet() {
-    const wanted = desiredLabelIds();
-    // Remove labels no longer wanted.
-    for (const [id, labelEl] of labelEls) {
-      if (!wanted.has(id)) {
-        labelEl.remove();
-        labelEls.delete(id);
-      }
-    }
-    // Add missing labels.
-    for (const id of wanted) {
-      if (!labelEls.has(id)) {
-        const node = nodeById.get(id);
-        const labelEl = el("div", `mm-label mm-label-${node.group}`);
-        labelEl.textContent = node.label;
-        labelsLayer.append(labelEl);
-        labelEls.set(id, labelEl);
-      }
-    }
-  }
-
-  function updateLabelPositions() {
-    if (!labelEls.size) return;
-    const cam = graph.camera().position;
-    const target = controls ? controls.target : { x: 0, y: 0, z: 0 };
-    const fx = target.x - cam.x;
-    const fy = target.y - cam.y;
-    const fz = target.z - cam.z;
-    const fl = Math.hypot(fx, fy, fz) || 1;
-
-    for (const [id, labelEl] of labelEls) {
-      const node = nodeById.get(id);
-      const dx = node.x - cam.x;
-      const dy = node.y - cam.y;
-      const dz = node.z - cam.z;
-      const dot = (dx * fx + dy * fy + dz * fz) / fl;
-      if (dot < 1) {
-        labelEl.hidden = true;
-        continue;
-      }
-      const screen = graph.graph2ScreenCoords(node.x, node.y, node.z);
-      labelEl.hidden = false;
-      labelEl.style.transform = `translate(-50%, -130%) translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px)`;
-    }
-  }
-
-  // Zoom-based label density.
-  function updateZoomState() {
-    const cam = graph.camera().position;
-    const target = controls ? controls.target : { x: 0, y: 0, z: 0 };
-    const dist = Math.hypot(cam.x - target.x, cam.y - target.y, cam.z - target.z);
-    const nextZoomIn = dist < ZOOM_LABEL_THRESHOLD;
-    if (nextZoomIn !== state.zoomIn) {
-      state.zoomIn = nextZoomIn;
-      rebuildLabelSet();
-    }
-  }
-
-  let rafId = null;
-  function frame() {
-    frameCount++;
-    updateLabelPositions();
-    if (frameCount % 12 === 0) updateZoomState();
-    if (state.zoomIn && frameCount % 30 === 0) rebuildLabelSet();
-    rafId = requestAnimationFrame(frame);
+    applyStateClasses();
   }
 
   // ---- Resize ----
   const resizeObserver = new ResizeObserver(() => {
-    const w = canvasEl.clientWidth;
-    const h = canvasEl.clientHeight;
-    if (w > 0 && h > 0) {
-      graph.width(w);
-      graph.height(h);
-    }
+    // Keep the current view; only the SVG viewport size changes.
   });
-  resizeObserver.observe(canvasEl);
+  resizeObserver.observe(container);
 
-  // ---- Initial state ----
-  state.ready = true;
-  rebuildLabelSet();
-  rafId = requestAnimationFrame(frame);
+  // ---- Initial render ----
+  renderTree();
+  updateInfo();
+  resetView();
 
   // ---- Controller returned to app.js ----
   return {
     refreshTheme() {
-      colors = palette(api.getTheme());
-      graph.backgroundColor(colors.bg);
-      if (state.paused) state.dirty = true;
-      else applyVisuals();
+      // Colours come from CSS variables, so the theme updates automatically.
     },
     refreshCompletion() {
+      applyStateClasses();
       updateInfo();
-      if (state.paused) state.dirty = true;
-      else applyVisuals();
     },
-    resume() {
-      if (state.paused) {
-        state.paused = false;
-        graph.resumeAnimation();
-        if (state.dirty) {
-          state.dirty = false;
-          applyVisuals();
-        }
-      }
-      if (!rafId) rafId = requestAnimationFrame(frame);
-    },
-    pause() {
-      if (!state.paused) {
-        state.paused = true;
-        graph.pauseAnimation();
-      }
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-    },
+    resume() {},
+    pause() {},
     dispose() {
-      this.pause();
       resizeObserver.disconnect();
-      try {
-        graph._destructor();
-      } catch {
-        /* ignore */
-      }
+      clearTimeout(suppressTimer);
       container.innerHTML = "";
     },
   };

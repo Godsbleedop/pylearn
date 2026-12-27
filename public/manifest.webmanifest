@@ -1,7 +1,7 @@
 {
-  "name": "My learning roadmap",
-  "short_name": "Roadmap",
-  "description": "A private checklist for learning Python and networking basics.",
+  "name": "Learnmap — learning roadmaps",
+  "short_name": "Learnmap",
+  "description": "A private checklist for learning Python, C++ and networking basics.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

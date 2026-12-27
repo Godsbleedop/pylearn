@@ -2,9 +2,14 @@
 // Task 2: GET /api/state on load, ask for the passcode once, keep it in localStorage
 // Task 5: PUT /api/state after each change, show a retry message if it fails
 
-import { roadmaps, getTopics } from "./roadmaps.js";
+import { roadmaps, getTopics } from "./roadmaps.js?v=2";
 
-const roadmapLabels = { python: "Python", network: "Networking", automation: "Automation" };
+const roadmapLabels = {
+  python: "Python",
+  cpp: "C++",
+  network: "Networking",
+  automation: "Automation",
+};
 const allTopics = roadmaps.flatMap((roadmap) =>
   getTopics(roadmap).map((topic) => ({ ...topic, roadmap: roadmap.id }))
 );
@@ -21,7 +26,10 @@ const notice = document.getElementById("notice");
 
 // Registered now so install works; caching is added in ROADMAP task 7.
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker
+    .register("/sw.js", { updateViaCache: "none" })
+    .then((registration) => registration.update())
+    .catch(() => {});
 }
 
 export function showNotice(message) {
@@ -438,7 +446,7 @@ async function ensureMindMap() {
   if (mindMapController) return mindMapController;
   const container = document.getElementById("python-mindmap");
   try {
-    const mod = await import("./mindmap.js");
+    const mod = await import("./mindmap.js?v=2");
     mindMapController = await mod.initMindMap(container, {
       getChecked: () => checked,
       onToggle: (id) => toggleTopic(id),
@@ -447,7 +455,7 @@ async function ensureMindMap() {
   } catch (err) {
     console.error("Mind map failed to load:", err);
     container.classList.add("mm-error");
-    container.textContent = "The mind map could not be loaded (WebGL or network required).";
+    container.textContent = "The mind map could not be loaded.";
     mindMapController = null;
   }
   return mindMapController;
@@ -490,6 +498,7 @@ themeToggle.addEventListener("click", () => {
 const titles = {
   dashboard: "Dashboard",
   python: "Python Roadmap",
+  cpp: "C++ Roadmap",
   network: "Networking Roadmap",
   automation: "Network Automation",
 };
@@ -569,6 +578,7 @@ document.addEventListener("keydown", (event) => {
 if (!location.hash) history.replaceState(null, "", "#dashboard");
 renderDashboard();
 renderRoadmap("python");
+renderRoadmap("cpp");
 renderRoadmap("network");
 renderRoadmap("automation");
 

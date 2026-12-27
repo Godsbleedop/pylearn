@@ -1,10 +1,11 @@
-const CACHE_NAME = "pylearn-shell-v3";
+const CACHE_NAME = "learnmap-shell-v5";
 const ASSETS = [
   "/",
   "/index.html",
-  "/styles.css",
-  "/app.js",
-  "/roadmaps.js",
+  "/styles.css?v=2",
+  "/app.js?v=2",
+  "/roadmaps.js?v=2",
+  "/mindmap.js?v=2",
   "/manifest.webmanifest",
   "/icon.svg",
   "/icon-192.png",
