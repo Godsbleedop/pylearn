@@ -12,16 +12,30 @@ export default {
 
     if (url.pathname === "/api/state") {
       if (!hasAccess(request, env)) {
-        return Response.json({ error: "Invalid access code" }, { status: 401 });
+        return secure(Response.json({ error: "Invalid access code" }, { status: 401 }), true);
       }
-      if (request.method === "GET") return getState(env);
-      if (request.method === "PUT") return saveState(env, request);
-      return new Response("Method not allowed", { status: 405 });
+      if (request.method === "GET") return secure(await getState(env), true);
+      if (request.method === "PUT") return secure(await saveState(env, request), true);
+      return secure(new Response("Method not allowed", { status: 405 }), true);
     }
 
-    return env.ASSETS.fetch(request);
+    return secure(await env.ASSETS.fetch(request), false);
   },
 };
+
+function secure(response, noStore) {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (noStore) headers.set("Cache-Control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 function hasAccess(request, env) {
   return request.headers.get("X-Access-Code") === env.ACCESS_CODE;

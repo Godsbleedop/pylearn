@@ -719,6 +719,7 @@ const titles = {
 
 const views = [...document.querySelectorAll(".view")];
 const navItems = [...document.querySelectorAll(".nav-item[data-view]")];
+const changeTrackButton = document.getElementById("change-track");
 const topbarTitle = document.getElementById("topbar-title");
 const sidebar = document.getElementById("sidebar");
 const scrim = document.getElementById("scrim");
@@ -766,6 +767,17 @@ function applyTrackToUI() {
   navItems.forEach((item) => {
     item.hidden = !allowed.has(item.dataset.view);
   });
+  changeTrackButton.hidden = !activeTrack;
+  document.querySelectorAll(".track-pick").forEach((btn) => {
+    const current = btn.dataset.track === activeTrack;
+    btn.classList.toggle("is-current", current);
+    btn.setAttribute("aria-pressed", String(current));
+    const meta = btn.querySelector(".track-pick-meta");
+    if (meta) {
+      if (!btn.dataset.baseMeta) btn.dataset.baseMeta = meta.textContent;
+      meta.textContent = current ? `${btn.dataset.baseMeta} · current` : btn.dataset.baseMeta;
+    }
+  });
 }
 
 function selectTrack(id) {
@@ -791,8 +803,10 @@ function setView(name) {
   let active;
   if (!activeTrack) {
     active = "onboarding";
+  } else if (name === "onboarding" || name === "dashboard" || name === activeTrack) {
+    active = name;
   } else {
-    active = name === "dashboard" || name === activeTrack ? name : "dashboard";
+    active = "dashboard";
   }
   views.forEach((view) => {
     view.hidden = view.dataset.view !== active;
@@ -802,6 +816,11 @@ function setView(name) {
     else item.removeAttribute("aria-current");
   });
   topbarTitle.textContent = titles[active];
+  if (active !== "onboarding") {
+    try {
+      localStorage.setItem("learnmap.lastView", active);
+    } catch {}
+  }
   setMenu(false);
   syncMindMapVisibility(active);
   if (active === "dashboard") requestAnimationFrame(updateAllDashboardRails);
@@ -840,6 +859,11 @@ sidebarToggle.addEventListener("click", () => {
 
 panelToggle.addEventListener("click", () => setPanel(panel.dataset.open !== "true"));
 closePanelButton.addEventListener("click", () => setPanel(false));
+changeTrackButton.addEventListener("click", () => {
+  if (location.hash === "#onboarding") setView("onboarding");
+  else location.hash = "onboarding";
+  setMenu(false);
+});
 
 window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
 mobileQuery.addEventListener("change", () => setMenu(false));
@@ -853,7 +877,14 @@ document.addEventListener("keydown", (event) => {
   if (panel.dataset.open === "true") setPanel(false);
 });
 
-if (!location.hash) history.replaceState(null, "", "#dashboard");
+if (!location.hash) {
+  let initial = "dashboard";
+  try {
+    const last = localStorage.getItem("learnmap.lastView");
+    if (activeTrack && (last === "dashboard" || last === activeTrack)) initial = last;
+  } catch {}
+  history.replaceState(null, "", `#${initial}`);
+}
 buildOnboarding();
 applyTrackToUI();
 renderDashboard();

@@ -1687,26 +1687,36 @@ button {
   color: var(--text);
 }
 
+/* List view: compact two-column checklist, no transit rail. */
 .plain-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border);
 }
 
 .plain-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  min-height: 36px;
   border-bottom: 1px solid var(--border);
+}
+
+.plain-toggle {
+  width: 32px;
+  height: 36px;
+  border-radius: var(--radius);
 }
 
 .plain-mark {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   border: 1.5px solid var(--muted);
-  border-radius: 50%;
+  border-radius: 4px;
   background: transparent;
   color: var(--bg);
   transition:
@@ -1720,14 +1730,25 @@ button {
 }
 
 .plain-check {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   opacity: 0;
   transition: opacity 140ms ease;
 }
 
 .plain-row.is-done .plain-check {
   opacity: 1;
+}
+
+.plain-label {
+  min-height: 36px;
+  padding: 6px 4px 6px 2px;
+  font-size: 13px;
+}
+
+.plain-row.is-done .plain-label {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
 .plain-row.is-current .plain-label {
@@ -1751,6 +1772,24 @@ button {
   .station-label,
   .plain-label {
     font-size: 14px;
+  }
+
+  .plain-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plain-row {
+    min-height: 44px;
+  }
+
+  .plain-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .plain-label {
+    min-height: 44px;
+    padding: 11px 4px 11px 2px;
   }
 }
 
@@ -1821,6 +1860,14 @@ button {
 .track-pick:hover {
   border-color: var(--text-secondary);
   background: var(--secondary);
+}
+
+.track-pick.is-current {
+  border-color: var(--text);
+}
+
+.track-pick.is-current .track-pick-meta {
+  color: var(--text);
 }
 
 .track-pick-line {
