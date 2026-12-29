@@ -6,6 +6,11 @@
     <meta name="theme-color" content="#f6f5f1" />
     <script>
       try {
+        if (localStorage.getItem("learnmap.loggedIn") !== "true") {
+          location.replace("/login.html");
+        }
+      } catch {}
+      try {
         document.documentElement.dataset.theme =
           localStorage.getItem("pylearn.theme") || "light";
       } catch {}

@@ -326,6 +326,7 @@
         const username = document.getElementById("login-username").value.trim();
         try {
           localStorage.setItem("learnmap.demoUser", username || "Guest");
+          localStorage.setItem("learnmap.loggedIn", "true");
           localStorage.removeItem("learnmap.selectedTrack");
         } catch {}
         location.href = "/#dashboard";
