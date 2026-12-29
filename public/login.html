@@ -252,20 +252,17 @@
       </section>
     </main>
 
-    <script src="/lottie_light.min.js"></script>
+    <script src="/lottie_light.min.js?v=1"></script>
     <script>
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (window.lottie) {
         const animation = window.lottie.loadAnimation({
           container: document.getElementById("login-animation"),
           renderer: "svg",
           loop: true,
-          autoplay: !reducedMotion,
-          path: "/namma-metro.json",
+          autoplay: true,
+          path: "/namma-metro.json?v=2",
         });
-        if (reducedMotion) {
-          animation.addEventListener("DOMLoaded", () => animation.goToAndStop(0, true));
-        }
+        animation.addEventListener("DOMLoaded", () => animation.play());
       }
 
       const form = document.getElementById("login-form");
