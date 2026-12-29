@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#08090b" />
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem("pylearn.theme") || "dark";
+      } catch {}
+    </script>
+    <title>Learnmap — Login (demo)</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css?v=4" />
+    <style>
+      .login-page {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        padding: 24px 16px;
+        background: var(--bg);
+      }
+
+      .login-card {
+        width: min(420px, 100%);
+        padding: 28px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+      }
+
+      .login-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 20px;
+        font-weight: 600;
+      }
+
+      .login-title {
+        margin: 0 0 4px;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .login-subtitle {
+        margin: 0 0 22px;
+        color: var(--text-secondary);
+        font-size: 13px;
+      }
+
+      .login-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+
+      .login-field label {
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .login-input {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        background: var(--secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        color: var(--text);
+        font: inherit;
+      }
+
+      .login-input::placeholder {
+        color: var(--muted);
+      }
+
+      .login-tracks {
+        margin: 20px 0 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .login-tracks legend {
+        margin-bottom: 8px;
+        padding: 0;
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .login-track-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .login-track {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 8px 12px;
+        background: var(--secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        color: var(--text-secondary);
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      .login-track input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .login-track:has(input:checked) {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--text);
+      }
+
+      .login-track:has(input:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .login-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 22px;
+      }
+
+      .login-submit {
+        width: 100%;
+        min-height: 44px;
+        margin: 0;
+        font-size: 13px;
+      }
+
+      .login-skip {
+        display: block;
+        min-height: 44px;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        color: var(--text-secondary);
+        font-size: 12px;
+        text-align: center;
+        text-decoration: none;
+      }
+
+      .login-skip:hover {
+        background: var(--secondary);
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="login-page">
+      <section class="login-card" aria-labelledby="login-heading">
+        <div class="login-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 8.5 6.5 12 13 4.5" />
+            </svg>
+          </span>
+          <span>learnmap</span>
+        </div>
+
+        <h1 class="login-title" id="login-heading">Welcome back</h1>
+        <p class="login-subtitle">Demo login — any username and password will work.</p>
+
+        <form id="login-form" novalidate>
+          <div class="login-field">
+            <label for="login-username">Username</label>
+            <input
+              class="login-input"
+              id="login-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              placeholder="Your name (optional)"
+            />
+          </div>
+
+          <div class="login-field">
+            <label for="login-password">Password</label>
+            <input
+              class="login-input"
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Any password works"
+            />
+          </div>
+
+          <fieldset class="login-tracks">
+            <legend>Choose a track</legend>
+            <div class="login-track-grid">
+              <label class="login-track">
+                <input type="radio" name="track" value="python" checked />
+                <span>Python</span>
+              </label>
+              <label class="login-track">
+                <input type="radio" name="track" value="cpp" />
+                <span>C++</span>
+              </label>
+              <label class="login-track">
+                <input type="radio" name="track" value="network" />
+                <span>Networking</span>
+              </label>
+              <label class="login-track">
+                <input type="radio" name="track" value="automation" />
+                <span>Automation</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="login-actions">
+            <button class="primary-btn login-submit" type="submit">Continue</button>
+            <a class="login-skip" href="/#dashboard">Skip to dashboard</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      const form = document.getElementById("login-form");
+      try {
+        const savedTrack = localStorage.getItem("learnmap.selectedTrack");
+        const savedRadio = savedTrack
+          ? form.querySelector(`input[name="track"][value="${savedTrack}"]`)
+          : null;
+        if (savedRadio) savedRadio.checked = true;
+      } catch {}
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const username = document.getElementById("login-username").value.trim();
+        const track = form.querySelector('input[name="track"]:checked')?.value || "dashboard";
+        try {
+          localStorage.setItem("learnmap.demoUser", username || "Guest");
+          localStorage.setItem("learnmap.selectedTrack", track);
+        } catch {}
+        location.href = `/#${track}`;
+      });
+    </script>
+  </body>
+</html>
