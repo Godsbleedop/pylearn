@@ -1499,6 +1499,26 @@ button {
   --line-color: #b07a5f;
 }
 
+.subject + .subject {
+  margin-top: 72px;
+}
+
+.subject[data-subject="python"] {
+  --line-color: #b07a5f;
+}
+
+.subject[data-subject="cpp"] {
+  --line-color: #6f8491;
+}
+
+.subject[data-subject="network"] {
+  --line-color: #7d8b74;
+}
+
+.subject[data-subject="automation"] {
+  --line-color: #8a7b9a;
+}
+
 .subject-head {
   display: flex;
   align-items: flex-end;

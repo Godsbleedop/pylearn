@@ -22,7 +22,7 @@
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=6" />
   </head>
   <body>
     <div class="app-shell">
@@ -125,27 +125,7 @@
                   <h1 class="dash-title">Dashboard</h1>
                 </header>
 
-                <section class="subject" data-subject="python" aria-labelledby="dash-python-title">
-                  <div class="subject-head">
-                    <div>
-                      <h2 class="subject-title" id="dash-python-title">Python</h2>
-                      <p class="subject-count" id="dash-python-count">0 of 0 done</p>
-                    </div>
-                    <div class="view-switch dash-view-switch" role="tablist" aria-label="Dashboard view">
-                      <button class="view-switch-btn is-active" type="button" role="tab" aria-selected="true" data-dashmode="map">Map</button>
-                      <button class="view-switch-btn" type="button" role="tab" aria-selected="false" data-dashmode="list">List</button>
-                    </div>
-                  </div>
-
-                  <div class="transit-map" id="dash-python-map">
-                    <div class="transit-rail" id="dash-python-rail" aria-hidden="true">
-                      <div class="transit-rail-fill" id="dash-python-rail-fill"></div>
-                    </div>
-                    <ol class="transit-stations" id="dash-python-stations"></ol>
-                  </div>
-
-                  <ol class="plain-list" id="dash-python-list" hidden></ol>
-                </section>
+                <div id="dash-subjects"></div>
               </div>
             </section>
 
@@ -310,6 +290,6 @@
 
     <div class="notice" id="notice" role="status" hidden></div>
 
-    <script type="module" src="/app.js?v=4"></script>
+    <script type="module" src="/app.js?v=5"></script>
   </body>
 </html>

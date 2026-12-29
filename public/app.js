@@ -121,86 +121,174 @@ async function loadState() {
 }
 
 /* ---------- Dashboard (stage 2) ---------- */
-const dashboardSubject = "python";
-const dashboardTopics = allTopics.filter((topic) => topic.roadmap === dashboardSubject);
-const DASHVIEW_KEY = "learnmap.dashboardView";
-let dashboardView = "map";
-try {
-  dashboardView = localStorage.getItem(DASHVIEW_KEY) === "list" ? "list" : "map";
-} catch {}
+const dashboardSubjects = roadmaps.map((roadmap) => ({
+  id: roadmap.id,
+  label: roadmapLabels[roadmap.id] || roadmap.id,
+  topics: allTopics.filter((topic) => topic.roadmap === roadmap.id),
+}));
 let dashboardBuilt = false;
-const dashMapRows = new Map();
-const dashListRows = new Map();
+const dashSubjects = new Map();
+
+function readDashboardView(id) {
+  try {
+    return localStorage.getItem(`learnmap.dashboardView.${id}`) === "list" ? "list" : "map";
+  } catch {
+    return "map";
+  }
+}
+
+function createDashboardRow(topic, state) {
+  const detailed = { ...topic };
+
+  const row = document.createElement("li");
+  row.className = "station-row";
+  row.dataset.topicId = topic.id;
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "station-toggle";
+  const dot = document.createElement("span");
+  dot.className = "station-dot";
+  dot.setAttribute("aria-hidden", "true");
+  toggle.append(dot);
+  toggle.addEventListener("click", () => toggleTopic(topic.id));
+
+  const label = document.createElement("button");
+  label.type = "button";
+  label.className = "station-label";
+  label.textContent = topic.label;
+  label.addEventListener("click", () => showTopicDetails(detailed));
+
+  row.append(toggle, label);
+  state.mapRows.set(topic.id, row);
+
+  const plainRow = document.createElement("li");
+  plainRow.className = "plain-row";
+  plainRow.dataset.topicId = topic.id;
+
+  const plainToggle = document.createElement("button");
+  plainToggle.type = "button";
+  plainToggle.className = "plain-toggle";
+  const mark = document.createElement("span");
+  mark.className = "plain-mark";
+  mark.setAttribute("aria-hidden", "true");
+  mark.innerHTML =
+    '<svg class="plain-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.7 11.6 12.5 4.8"/></svg>';
+  plainToggle.append(mark);
+  plainToggle.addEventListener("click", () => toggleTopic(topic.id));
+
+  const plainLabel = document.createElement("button");
+  plainLabel.type = "button";
+  plainLabel.className = "plain-label";
+  plainLabel.textContent = topic.label;
+  plainLabel.addEventListener("click", () => showTopicDetails(detailed));
+
+  plainRow.append(plainToggle, plainLabel);
+  state.listRows.set(topic.id, plainRow);
+
+  return { row, plainRow };
+}
 
 function buildDashboard() {
-  const stationList = document.getElementById("dash-python-stations");
-  const plainList = document.getElementById("dash-python-list");
-  stationList.replaceChildren();
-  plainList.replaceChildren();
+  const root = document.getElementById("dash-subjects");
+  root.replaceChildren();
 
-  dashboardTopics.forEach((topic) => {
-    const detailed = { ...topic };
+  dashboardSubjects.forEach((subject) => {
+    const section = document.createElement("section");
+    section.className = "subject";
+    section.dataset.subject = subject.id;
+    section.setAttribute("aria-labelledby", `dash-${subject.id}-title`);
 
-    const row = document.createElement("li");
-    row.className = "station-row";
-    row.dataset.topicId = topic.id;
+    const head = document.createElement("div");
+    head.className = "subject-head";
 
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "station-toggle";
-    const dot = document.createElement("span");
-    dot.className = "station-dot";
-    dot.setAttribute("aria-hidden", "true");
-    toggle.append(dot);
-    toggle.addEventListener("click", () => toggleTopic(topic.id));
+    const titleWrap = document.createElement("div");
+    const title = document.createElement("h2");
+    title.className = "subject-title";
+    title.id = `dash-${subject.id}-title`;
+    title.textContent = subject.label;
+    const count = document.createElement("p");
+    count.className = "subject-count";
+    count.id = `dash-${subject.id}-count`;
+    count.textContent = `0 of ${subject.topics.length} done`;
+    titleWrap.append(title, count);
 
-    const label = document.createElement("button");
-    label.type = "button";
-    label.className = "station-label";
-    label.textContent = topic.label;
-    label.addEventListener("click", () => showTopicDetails(detailed));
+    const viewSwitch = document.createElement("div");
+    viewSwitch.className = "view-switch dash-view-switch";
+    viewSwitch.setAttribute("role", "tablist");
+    viewSwitch.setAttribute("aria-label", `${subject.label} view`);
+    const mapButton = document.createElement("button");
+    mapButton.type = "button";
+    mapButton.className = "view-switch-btn";
+    mapButton.setAttribute("role", "tab");
+    mapButton.dataset.dashmode = "map";
+    mapButton.textContent = "Map";
+    const listButton = document.createElement("button");
+    listButton.type = "button";
+    listButton.className = "view-switch-btn";
+    listButton.setAttribute("role", "tab");
+    listButton.dataset.dashmode = "list";
+    listButton.textContent = "List";
+    viewSwitch.append(mapButton, listButton);
+    head.append(titleWrap, viewSwitch);
 
-    row.append(toggle, label);
-    stationList.append(row);
-    dashMapRows.set(topic.id, row);
+    const mapEl = document.createElement("div");
+    mapEl.className = "transit-map";
+    mapEl.id = `dash-${subject.id}-map`;
 
-    const plainRow = document.createElement("li");
-    plainRow.className = "plain-row";
-    plainRow.dataset.topicId = topic.id;
+    const railEl = document.createElement("div");
+    railEl.className = "transit-rail";
+    railEl.id = `dash-${subject.id}-rail`;
+    railEl.setAttribute("aria-hidden", "true");
+    const fillEl = document.createElement("div");
+    fillEl.className = "transit-rail-fill";
+    fillEl.id = `dash-${subject.id}-rail-fill`;
+    railEl.append(fillEl);
 
-    const plainToggle = document.createElement("button");
-    plainToggle.type = "button";
-    plainToggle.className = "plain-toggle";
-    const mark = document.createElement("span");
-    mark.className = "plain-mark";
-    mark.setAttribute("aria-hidden", "true");
-    mark.innerHTML =
-      '<svg class="plain-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.7 11.6 12.5 4.8"/></svg>';
-    plainToggle.append(mark);
-    plainToggle.addEventListener("click", () => toggleTopic(topic.id));
+    const stationsEl = document.createElement("ol");
+    stationsEl.className = "transit-stations";
+    stationsEl.id = `dash-${subject.id}-stations`;
+    mapEl.append(railEl, stationsEl);
 
-    const plainLabel = document.createElement("button");
-    plainLabel.type = "button";
-    plainLabel.className = "plain-label";
-    plainLabel.textContent = topic.label;
-    plainLabel.addEventListener("click", () => showTopicDetails(detailed));
+    const listEl = document.createElement("ol");
+    listEl.className = "plain-list";
+    listEl.id = `dash-${subject.id}-list`;
 
-    plainRow.append(plainToggle, plainLabel);
-    plainList.append(plainRow);
-    dashListRows.set(topic.id, plainRow);
+    const state = {
+      ...subject,
+      section,
+      countEl: count,
+      mapEl,
+      listEl,
+      railEl,
+      fillEl,
+      mapRows: new Map(),
+      listRows: new Map(),
+      view: readDashboardView(subject.id),
+    };
+
+    subject.topics.forEach((topic) => {
+      const { row, plainRow } = createDashboardRow(topic, state);
+      stationsEl.append(row);
+      listEl.append(plainRow);
+    });
+
+    section.append(head, mapEl, listEl);
+    root.append(section);
+    dashSubjects.set(subject.id, state);
+
+    mapButton.addEventListener("click", () => setDashboardView(subject.id, "map"));
+    listButton.addEventListener("click", () => setDashboardView(subject.id, "list"));
   });
 
   dashboardBuilt = true;
 }
 
-function updateDashboardRail() {
-  const map = document.getElementById("dash-python-map");
-  const rail = document.getElementById("dash-python-rail");
-  const fill = document.getElementById("dash-python-rail-fill");
-  if (map.hidden || !dashboardTopics.length) return;
+function updateDashboardRail(state) {
+  if (state.view !== "map" || state.mapEl.hidden || !state.topics.length) return;
 
-  const rows = dashboardTopics.map((topic) => dashMapRows.get(topic.id));
-  const mapRect = map.getBoundingClientRect();
+  const rows = state.topics.map((topic) => state.mapRows.get(topic.id));
+  const mapRect = state.mapEl.getBoundingClientRect();
   if (!mapRect.height) return;
 
   const center = (row) => {
@@ -209,55 +297,66 @@ function updateDashboardRail() {
   };
   const top = center(rows[0]);
   const bottom = center(rows[rows.length - 1]);
-  rail.style.top = `${top}px`;
-  rail.style.height = `${Math.max(bottom - top, 0)}px`;
+  state.railEl.style.top = `${top}px`;
+  state.railEl.style.height = `${Math.max(bottom - top, 0)}px`;
 
-  const currentIndex = dashboardTopics.findIndex((topic) => !checked[topic.id]);
+  const currentIndex = state.topics.findIndex((topic) => !checked[topic.id]);
   const targetIndex = currentIndex === -1 ? rows.length - 1 : currentIndex;
   const fillHeight = Math.max(0, center(rows[targetIndex]) - top);
-  fill.style.height = `${fillHeight}px`;
+  state.fillEl.style.height = `${fillHeight}px`;
+}
+
+function updateAllDashboardRails() {
+  for (const state of dashSubjects.values()) updateDashboardRail(state);
 }
 
 function renderDashboard() {
-  if (!dashboardBuilt) buildDashboard();
+  if (!dashboardBuilt) {
+    buildDashboard();
+    applyDashboardViewUI();
+  }
 
-  const done = dashboardTopics.filter((topic) => checked[topic.id]).length;
-  const total = dashboardTopics.length;
-  document.getElementById("dash-python-count").textContent = `${done} of ${total} done`;
+  for (const state of dashSubjects.values()) {
+    const done = state.topics.filter((topic) => checked[topic.id]).length;
+    state.countEl.textContent = `${done} of ${state.topics.length} done`;
+    const currentIndex = state.topics.findIndex((topic) => !checked[topic.id]);
 
-  const currentIndex = dashboardTopics.findIndex((topic) => !checked[topic.id]);
-
-  dashboardTopics.forEach((topic, index) => {
-    const isDone = Boolean(checked[topic.id]);
-    const isCurrent = !isDone && index === currentIndex;
-    [dashMapRows.get(topic.id), dashListRows.get(topic.id)].forEach((row) => {
-      row.classList.toggle("is-done", isDone);
-      row.classList.toggle("is-current", isCurrent);
-      row.classList.toggle("is-upcoming", !isDone && !isCurrent);
-      const toggle = row.querySelector("button");
-      toggle.setAttribute("aria-pressed", String(isDone));
-      toggle.setAttribute("aria-label", `${isDone ? "Unmark" : "Mark"} ${topic.label}`);
+    state.topics.forEach((topic, index) => {
+      const isDone = Boolean(checked[topic.id]);
+      const isCurrent = !isDone && index === currentIndex;
+      [state.mapRows.get(topic.id), state.listRows.get(topic.id)].forEach((row) => {
+        row.classList.toggle("is-done", isDone);
+        row.classList.toggle("is-current", isCurrent);
+        row.classList.toggle("is-upcoming", !isDone && !isCurrent);
+        const toggle = row.querySelector("button");
+        toggle.setAttribute("aria-pressed", String(isDone));
+        toggle.setAttribute("aria-label", `${isDone ? "Unmark" : "Mark"} ${topic.label}`);
+      });
     });
-  });
 
-  updateDashboardRail();
+    updateDashboardRail(state);
+  }
 }
 
 function applyDashboardViewUI() {
-  const showMap = dashboardView === "map";
-  document.getElementById("dash-python-map").hidden = !showMap;
-  document.getElementById("dash-python-list").hidden = showMap;
-  document.querySelectorAll(".dash-view-switch .view-switch-btn").forEach((btn) => {
-    const active = btn.dataset.dashmode === dashboardView;
-    btn.classList.toggle("is-active", active);
-    btn.setAttribute("aria-selected", String(active));
-  });
+  for (const state of dashSubjects.values()) {
+    const showMap = state.view === "map";
+    state.mapEl.hidden = !showMap;
+    state.listEl.hidden = showMap;
+    state.section.querySelectorAll(".dash-view-switch .view-switch-btn").forEach((btn) => {
+      const active = btn.dataset.dashmode === state.view;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+  }
 }
 
-function setDashboardView(mode) {
-  dashboardView = mode === "list" ? "list" : "map";
+function setDashboardView(id, mode) {
+  const state = dashSubjects.get(id);
+  if (!state) return;
+  state.view = mode === "list" ? "list" : "map";
   try {
-    localStorage.setItem(DASHVIEW_KEY, dashboardView);
+    localStorage.setItem(`learnmap.dashboardView.${id}`, state.view);
   } catch {}
   applyDashboardViewUI();
   renderDashboard();
@@ -622,7 +721,7 @@ function setView(name) {
   topbarTitle.textContent = titles[active];
   setMenu(false);
   syncMindMapVisibility(active);
-  if (active === "dashboard") requestAnimationFrame(updateDashboardRail);
+  if (active === "dashboard") requestAnimationFrame(updateAllDashboardRails);
 }
 
 function setMenu(open) {
@@ -684,15 +783,9 @@ document.querySelectorAll(".view-switch-btn[data-pymode]").forEach((btn) => {
 });
 applyPythonViewUI();
 
-// Wire the dashboard Map / List toggle.
-document.querySelectorAll(".dash-view-switch .view-switch-btn").forEach((btn) => {
-  btn.addEventListener("click", () => setDashboardView(btn.dataset.dashmode));
-});
-applyDashboardViewUI();
-
 if ("ResizeObserver" in window) {
-  new ResizeObserver(() => updateDashboardRail()).observe(
-    document.getElementById("dash-python-map")
+  new ResizeObserver(() => updateAllDashboardRails()).observe(
+    document.getElementById("dash-subjects")
   );
 }
 
