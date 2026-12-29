@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=6" />
+    <link rel="stylesheet" href="/styles.css?v=7" />
     <style>
       .login-page {
         position: relative;
@@ -170,57 +170,6 @@
         color: var(--muted);
       }
 
-      .login-tracks {
-        margin: 20px 0 0;
-        padding: 0;
-        border: 0;
-      }
-
-      .login-tracks legend {
-        margin-bottom: 8px;
-        padding: 0;
-        color: var(--text-secondary);
-        font-size: 12px;
-        font-weight: 500;
-      }
-
-      .login-track-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-      }
-
-      .login-track {
-        position: relative;
-        display: flex;
-        align-items: center;
-        min-height: 44px;
-        padding: 8px 12px;
-        background: var(--secondary);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        color: var(--text-secondary);
-        font-size: 13px;
-        cursor: pointer;
-      }
-
-      .login-track input {
-        position: absolute;
-        opacity: 0;
-        pointer-events: none;
-      }
-
-      .login-track:has(input:checked) {
-        background: var(--accent-soft);
-        border-color: var(--accent);
-        color: var(--text);
-      }
-
-      .login-track:has(input:focus-visible) {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-      }
-
       .login-actions {
         display: flex;
         flex-direction: column;
@@ -274,7 +223,7 @@
               <path d="M3 8.5 6.5 12 13 4.5" />
             </svg>
           </span>
-          <span>learnmap</span>
+          <span>LearnMap</span>
         </div>
 
         <h1 class="login-title" id="login-heading">Welcome back</h1>
@@ -305,28 +254,6 @@
             />
           </div>
 
-          <fieldset class="login-tracks">
-            <legend>Choose a track</legend>
-            <div class="login-track-grid">
-              <label class="login-track">
-                <input type="radio" name="track" value="python" checked />
-                <span>Python</span>
-              </label>
-              <label class="login-track">
-                <input type="radio" name="track" value="cpp" />
-                <span>C++</span>
-              </label>
-              <label class="login-track">
-                <input type="radio" name="track" value="network" />
-                <span>Networking</span>
-              </label>
-              <label class="login-track">
-                <input type="radio" name="track" value="automation" />
-                <span>Automation</span>
-              </label>
-            </div>
-          </fieldset>
-
           <div class="login-actions">
             <button class="primary-btn login-submit" type="submit">Continue</button>
             <a class="login-skip" href="/#dashboard">Skip to dashboard</a>
@@ -340,9 +267,11 @@
       const themeButton = document.getElementById("login-theme");
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       let metroAnimation = null;
+      let metroPlayTimer = null;
 
       function loadMetroAnimation(theme) {
         if (!window.lottie) return;
+        clearTimeout(metroPlayTimer);
         if (metroAnimation) {
           metroAnimation.destroy();
           metroAnimation = null;
@@ -353,7 +282,7 @@
           container,
           renderer: "svg",
           loop: true,
-          autoplay: true,
+          autoplay: false,
           path:
             theme === "dark"
               ? "/namma-metro-dark.json?v=1"
@@ -362,7 +291,9 @@
             preserveAspectRatio: "xMidYMid slice",
           },
         });
-        metroAnimation.addEventListener("DOMLoaded", () => metroAnimation.play());
+        metroAnimation.addEventListener("DOMLoaded", () => {
+          metroPlayTimer = setTimeout(() => metroAnimation.play(), 2500);
+        });
       }
 
       function applyLoginTheme(theme, reloadAnimation = true) {
@@ -389,23 +320,15 @@
       });
 
       const form = document.getElementById("login-form");
-      try {
-        const savedTrack = localStorage.getItem("learnmap.selectedTrack");
-        const savedRadio = savedTrack
-          ? form.querySelector(`input[name="track"][value="${savedTrack}"]`)
-          : null;
-        if (savedRadio) savedRadio.checked = true;
-      } catch {}
 
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         const username = document.getElementById("login-username").value.trim();
-        const track = form.querySelector('input[name="track"]:checked')?.value || "dashboard";
         try {
           localStorage.setItem("learnmap.demoUser", username || "Guest");
-          localStorage.setItem("learnmap.selectedTrack", track);
+          localStorage.removeItem("learnmap.selectedTrack");
         } catch {}
-        location.href = `/#${track}`;
+        location.href = "/#dashboard";
       });
     </script>
   </body>

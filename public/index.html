@@ -22,7 +22,7 @@
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=6" />
+    <link rel="stylesheet" href="/styles.css?v=7" />
   </head>
   <body>
     <div class="app-shell">
@@ -118,6 +118,15 @@
 
         <div class="content-row">
           <main class="main-content" id="main">
+            <section class="view" id="view-onboarding" data-view="onboarding" hidden>
+              <div class="onboarding">
+                <p class="dash-kicker">Welcome</p>
+                <h1 class="onboarding-title">Let's get started</h1>
+                <p class="onboarding-sub">Pick the one track you want to focus on. Only it will show in your sidebar.</p>
+                <div class="onboarding-lines" id="onboarding-lines"></div>
+              </div>
+            </section>
+
             <section class="view" id="view-dashboard" data-view="dashboard">
               <div class="dash">
                 <header class="dash-head">
@@ -290,6 +299,6 @@
 
     <div class="notice" id="notice" role="status" hidden></div>
 
-    <script type="module" src="/app.js?v=5"></script>
+    <script type="module" src="/app.js?v=6"></script>
   </body>
 </html>

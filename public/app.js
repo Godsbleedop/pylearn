@@ -14,6 +14,18 @@ const allTopics = roadmaps.flatMap((roadmap) =>
   getTopics(roadmap).map((topic) => ({ ...topic, roadmap: roadmap.id }))
 );
 
+const TRACK_KEY = "learnmap.selectedTrack";
+const validTrackIds = roadmaps.map((roadmap) => roadmap.id);
+function readActiveTrack() {
+  try {
+    const value = localStorage.getItem(TRACK_KEY);
+    return validTrackIds.includes(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+let activeTrack = readActiveTrack();
+
 // TODO (tasks 2 and 5): replace this with state loaded from /api/state.
 const checked = {};
 
@@ -121,11 +133,17 @@ async function loadState() {
 }
 
 /* ---------- Dashboard (stage 2) ---------- */
-const dashboardSubjects = roadmaps.map((roadmap) => ({
-  id: roadmap.id,
-  label: roadmapLabels[roadmap.id] || roadmap.id,
-  topics: allTopics.filter((topic) => topic.roadmap === roadmap.id),
-}));
+let dashboardSubjects = [];
+function refreshDashboardSubjects() {
+  dashboardSubjects = roadmaps
+    .filter((roadmap) => activeTrack && roadmap.id === activeTrack)
+    .map((roadmap) => ({
+      id: roadmap.id,
+      label: roadmapLabels[roadmap.id] || roadmap.id,
+      topics: allTopics.filter((topic) => topic.roadmap === roadmap.id),
+    }));
+}
+refreshDashboardSubjects();
 let dashboardBuilt = false;
 const dashSubjects = new Map();
 
@@ -192,6 +210,7 @@ function createDashboardRow(topic, state) {
 function buildDashboard() {
   const root = document.getElementById("dash-subjects");
   root.replaceChildren();
+  dashSubjects.clear();
 
   dashboardSubjects.forEach((subject) => {
     const section = document.createElement("section");
@@ -690,6 +709,7 @@ themeToggle.addEventListener("click", () => {
 
 /* ---------- Application shell (stage 1) ---------- */
 const titles = {
+  onboarding: "Let's get started",
   dashboard: "Dashboard",
   python: "Python Roadmap",
   cpp: "C++ Roadmap",
@@ -709,8 +729,71 @@ const panelToggle = document.getElementById("panel-toggle");
 const closePanelButton = document.getElementById("close-panel");
 const mobileQuery = window.matchMedia("(max-width: 900px)");
 
+function buildOnboarding() {
+  const root = document.getElementById("onboarding-lines");
+  if (!root) return;
+  root.replaceChildren();
+  roadmaps.forEach((roadmap) => {
+    const count = allTopics.filter((topic) => topic.roadmap === roadmap.id).length;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "track-pick";
+    button.dataset.subject = roadmap.id;
+    button.dataset.track = roadmap.id;
+
+    const line = document.createElement("span");
+    line.className = "track-pick-line";
+    line.setAttribute("aria-hidden", "true");
+
+    const text = document.createElement("span");
+    text.className = "track-pick-text";
+    const name = document.createElement("span");
+    name.className = "track-pick-name";
+    name.textContent = roadmapLabels[roadmap.id] || roadmap.id;
+    const meta = document.createElement("span");
+    meta.className = "track-pick-meta";
+    meta.textContent = `${count} topics`;
+    text.append(name, meta);
+
+    button.append(line, text);
+    button.addEventListener("click", () => selectTrack(roadmap.id));
+    root.append(button);
+  });
+}
+
+function applyTrackToUI() {
+  const allowed = activeTrack ? new Set(["dashboard", activeTrack]) : new Set();
+  navItems.forEach((item) => {
+    item.hidden = !allowed.has(item.dataset.view);
+  });
+}
+
+function selectTrack(id) {
+  if (!validTrackIds.includes(id)) return;
+  activeTrack = id;
+  try {
+    localStorage.setItem(TRACK_KEY, id);
+  } catch {}
+  dashboardBuilt = false;
+  dashSubjects.clear();
+  refreshDashboardSubjects();
+  applyTrackToUI();
+  renderDashboard();
+  if (location.hash === "#dashboard" || location.hash === "#onboarding" || !location.hash) {
+    history.replaceState(null, "", "#dashboard");
+    setView("dashboard");
+  } else {
+    location.hash = "dashboard";
+  }
+}
+
 function setView(name) {
-  const active = titles[name] ? name : "dashboard";
+  let active;
+  if (!activeTrack) {
+    active = "onboarding";
+  } else {
+    active = name === "dashboard" || name === activeTrack ? name : "dashboard";
+  }
   views.forEach((view) => {
     view.hidden = view.dataset.view !== active;
   });
@@ -771,6 +854,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 if (!location.hash) history.replaceState(null, "", "#dashboard");
+buildOnboarding();
+applyTrackToUI();
 renderDashboard();
 renderRoadmap("python");
 renderRoadmap("cpp");

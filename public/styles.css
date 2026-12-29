@@ -1503,19 +1503,23 @@ button {
   margin-top: 72px;
 }
 
-.subject[data-subject="python"] {
+.subject[data-subject="python"],
+.track-pick[data-subject="python"] {
   --line-color: #b07a5f;
 }
 
-.subject[data-subject="cpp"] {
+.subject[data-subject="cpp"],
+.track-pick[data-subject="cpp"] {
   --line-color: #6f8491;
 }
 
-.subject[data-subject="network"] {
+.subject[data-subject="network"],
+.track-pick[data-subject="network"] {
   --line-color: #7d8b74;
 }
 
-.subject[data-subject="automation"] {
+.subject[data-subject="automation"],
+.track-pick[data-subject="automation"] {
   --line-color: #8a7b9a;
 }
 
@@ -1763,5 +1767,109 @@ button {
   .station-row.is-current .station-dot::after {
     animation: none;
     opacity: 0;
+  }
+}
+
+
+/* ---------- Onboarding / track picker ---------- */
+.onboarding {
+  max-width: 620px;
+  margin: 40px auto 0;
+  padding-bottom: 64px;
+}
+
+.onboarding-title {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.onboarding-sub {
+  max-width: 440px;
+  margin: 0 0 40px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.onboarding-lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.track-pick {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 76px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--transition),
+    background var(--transition);
+}
+
+.track-pick:hover {
+  border-color: var(--text-secondary);
+  background: var(--secondary);
+}
+
+.track-pick-line {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 2px;
+  background: var(--line-color);
+  border-radius: 2px;
+}
+
+.track-pick-line::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--line-color);
+  border-radius: 50%;
+  background: var(--card);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.track-pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.track-pick-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.track-pick-meta {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .onboarding {
+    margin-top: 20px;
+  }
+
+  .onboarding-lines {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
