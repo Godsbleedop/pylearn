@@ -1,4 +1,4 @@
-const CACHE_NAME = "learnmap-shell-v12";
+const CACHE_NAME = "learnmap-shell-v13";
 const ASSETS = [
   "/",
   "/index.html",

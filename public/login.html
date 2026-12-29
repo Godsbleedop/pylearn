@@ -17,15 +17,34 @@
     <link rel="stylesheet" href="/styles.css?v=6" />
     <style>
       .login-page {
-        display: grid;
-        place-items: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         min-height: 100vh;
-        padding: 24px 16px;
+        padding: 0 0 32px;
         background: var(--bg);
       }
 
+      .login-animation {
+        align-self: stretch;
+        width: auto;
+        height: clamp(160px, 34vw, 680px);
+        overflow: hidden;
+      }
+
+      .login-animation svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      html[data-theme="dark"] .login-animation {
+        filter: invert(1);
+      }
+
       .login-card {
-        width: min(420px, 100%);
+        width: min(420px, calc(100% - 32px));
+        margin-top: 12px;
         padding: 28px;
         background: var(--card);
         border: 1px solid var(--border);
@@ -38,22 +57,6 @@
         gap: 10px;
         margin-bottom: 20px;
         font-weight: 600;
-      }
-
-      .login-animation {
-        width: min(240px, 82%);
-        aspect-ratio: 4 / 3;
-        margin: 0 auto 10px;
-      }
-
-      .login-animation svg {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-
-      html[data-theme="dark"] .login-animation {
-        filter: invert(1);
       }
 
       .login-title {
@@ -182,6 +185,8 @@
   </head>
   <body>
     <main class="login-page">
+      <div class="login-animation" id="login-animation" aria-hidden="true"></div>
+
       <section class="login-card" aria-labelledby="login-heading">
         <div class="login-brand">
           <span class="brand-mark" aria-hidden="true">
@@ -191,8 +196,6 @@
           </span>
           <span>learnmap</span>
         </div>
-
-        <div class="login-animation" id="login-animation" aria-hidden="true"></div>
 
         <h1 class="login-title" id="login-heading">Welcome back</h1>
         <p class="login-subtitle">Demo login — any username and password will work.</p>
@@ -261,6 +264,9 @@
           loop: true,
           autoplay: true,
           path: "/namma-metro.json?v=2",
+          rendererSettings: {
+            preserveAspectRatio: "xMidYMid slice",
+          },
         });
         animation.addEventListener("DOMLoaded", () => animation.play());
       }
