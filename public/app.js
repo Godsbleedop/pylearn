@@ -121,53 +121,147 @@ async function loadState() {
 }
 
 /* ---------- Dashboard (stage 2) ---------- */
-function renderDashboard() {
-  const done = allTopics.filter((topic) => checked[topic.id]);
-  const next = allTopics.find((topic) => !checked[topic.id]);
-  const percent = allTopics.length ? Math.round((done.length / allTopics.length) * 100) : 0;
+const dashboardSubject = "python";
+const dashboardTopics = allTopics.filter((topic) => topic.roadmap === dashboardSubject);
+const DASHVIEW_KEY = "learnmap.dashboardView";
+let dashboardView = "map";
+try {
+  dashboardView = localStorage.getItem(DASHVIEW_KEY) === "list" ? "list" : "map";
+} catch {}
+let dashboardBuilt = false;
+const dashMapRows = new Map();
+const dashListRows = new Map();
 
-  document.getElementById("overall-count").textContent = `${done.length} of ${allTopics.length} done`;
-  document.getElementById("overall-fill").style.width = `${percent}%`;
-  document
-    .getElementById("overall-progress")
-    .setAttribute("aria-valuenow", String(percent));
+function buildDashboard() {
+  const stationList = document.getElementById("dash-python-stations");
+  const plainList = document.getElementById("dash-python-list");
+  stationList.replaceChildren();
+  plainList.replaceChildren();
 
-  const stageLabel = document.getElementById("current-stage");
-  const stageMeta = document.getElementById("current-stage-meta");
-  if (next) {
-    const currentBranch = next.path[next.path.length - 1] ?? "Roadmap";
-    stageLabel.textContent = `${roadmapLabels[next.roadmap]} · ${currentBranch}`;
-    const branchSize = allTopics.filter((topic) => {
-      const branch = topic.path[topic.path.length - 1] ?? "Roadmap";
-      return topic.roadmap === next.roadmap && branch === currentBranch;
-    }).length;
-    stageMeta.textContent = `${branchSize} topics in this branch`;
-  } else {
-    stageLabel.textContent = "All done";
-    stageMeta.textContent = "All roadmaps complete";
-  }
+  dashboardTopics.forEach((topic) => {
+    const detailed = { ...topic };
 
-  document.getElementById("next-topic").textContent = next ? next.label : "All done";
-  document.getElementById("next-topic-meta").textContent = next
-    ? roadmapLabels[next.roadmap]
-    : "Nothing left to check";
+    const row = document.createElement("li");
+    row.className = "station-row";
+    row.dataset.topicId = topic.id;
 
-  const continueButton = document.getElementById("continue-btn");
-  continueButton.dataset.target = next ? next.roadmap : "dashboard";
-  continueButton.disabled = !next;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "station-toggle";
+    const dot = document.createElement("span");
+    dot.className = "station-dot";
+    dot.setAttribute("aria-hidden", "true");
+    toggle.append(dot);
+    toggle.addEventListener("click", () => toggleTopic(topic.id));
 
-  document.getElementById("recent-list").textContent = done.length
-    ? done
-        .slice(-3)
-        .reverse()
-        .map((topic) => `${roadmapLabels[topic.roadmap]} · ${topic.label}`)
-        .join("  ·  ")
-    : "Nothing completed yet.";
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "station-label";
+    label.textContent = topic.label;
+    label.addEventListener("click", () => showTopicDetails(detailed));
+
+    row.append(toggle, label);
+    stationList.append(row);
+    dashMapRows.set(topic.id, row);
+
+    const plainRow = document.createElement("li");
+    plainRow.className = "plain-row";
+    plainRow.dataset.topicId = topic.id;
+
+    const plainToggle = document.createElement("button");
+    plainToggle.type = "button";
+    plainToggle.className = "plain-toggle";
+    const mark = document.createElement("span");
+    mark.className = "plain-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML =
+      '<svg class="plain-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.7 11.6 12.5 4.8"/></svg>';
+    plainToggle.append(mark);
+    plainToggle.addEventListener("click", () => toggleTopic(topic.id));
+
+    const plainLabel = document.createElement("button");
+    plainLabel.type = "button";
+    plainLabel.className = "plain-label";
+    plainLabel.textContent = topic.label;
+    plainLabel.addEventListener("click", () => showTopicDetails(detailed));
+
+    plainRow.append(plainToggle, plainLabel);
+    plainList.append(plainRow);
+    dashListRows.set(topic.id, plainRow);
+  });
+
+  dashboardBuilt = true;
 }
 
-document.getElementById("continue-btn").addEventListener("click", (event) => {
-  location.hash = event.currentTarget.dataset.target;
-});
+function updateDashboardRail() {
+  const map = document.getElementById("dash-python-map");
+  const rail = document.getElementById("dash-python-rail");
+  const fill = document.getElementById("dash-python-rail-fill");
+  if (map.hidden || !dashboardTopics.length) return;
+
+  const rows = dashboardTopics.map((topic) => dashMapRows.get(topic.id));
+  const mapRect = map.getBoundingClientRect();
+  if (!mapRect.height) return;
+
+  const center = (row) => {
+    const rect = row.getBoundingClientRect();
+    return rect.top + rect.height / 2 - mapRect.top;
+  };
+  const top = center(rows[0]);
+  const bottom = center(rows[rows.length - 1]);
+  rail.style.top = `${top}px`;
+  rail.style.height = `${Math.max(bottom - top, 0)}px`;
+
+  const currentIndex = dashboardTopics.findIndex((topic) => !checked[topic.id]);
+  const targetIndex = currentIndex === -1 ? rows.length - 1 : currentIndex;
+  const fillHeight = Math.max(0, center(rows[targetIndex]) - top);
+  fill.style.height = `${fillHeight}px`;
+}
+
+function renderDashboard() {
+  if (!dashboardBuilt) buildDashboard();
+
+  const done = dashboardTopics.filter((topic) => checked[topic.id]).length;
+  const total = dashboardTopics.length;
+  document.getElementById("dash-python-count").textContent = `${done} of ${total} done`;
+
+  const currentIndex = dashboardTopics.findIndex((topic) => !checked[topic.id]);
+
+  dashboardTopics.forEach((topic, index) => {
+    const isDone = Boolean(checked[topic.id]);
+    const isCurrent = !isDone && index === currentIndex;
+    [dashMapRows.get(topic.id), dashListRows.get(topic.id)].forEach((row) => {
+      row.classList.toggle("is-done", isDone);
+      row.classList.toggle("is-current", isCurrent);
+      row.classList.toggle("is-upcoming", !isDone && !isCurrent);
+      const toggle = row.querySelector("button");
+      toggle.setAttribute("aria-pressed", String(isDone));
+      toggle.setAttribute("aria-label", `${isDone ? "Unmark" : "Mark"} ${topic.label}`);
+    });
+  });
+
+  updateDashboardRail();
+}
+
+function applyDashboardViewUI() {
+  const showMap = dashboardView === "map";
+  document.getElementById("dash-python-map").hidden = !showMap;
+  document.getElementById("dash-python-list").hidden = showMap;
+  document.querySelectorAll(".dash-view-switch .view-switch-btn").forEach((btn) => {
+    const active = btn.dataset.dashmode === dashboardView;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+}
+
+function setDashboardView(mode) {
+  dashboardView = mode === "list" ? "list" : "map";
+  try {
+    localStorage.setItem(DASHVIEW_KEY, dashboardView);
+  } catch {}
+  applyDashboardViewUI();
+  renderDashboard();
+}
 
 /* ---------- Interactive roadmap (stage 3) ---------- */
 const topicNodes = new Map();
@@ -483,14 +577,14 @@ function applyTheme(theme) {
   const next = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
   themeLabel.textContent = next === "light" ? "Dark mode" : "Light mode";
-  themeMeta.setAttribute("content", next === "light" ? "#f7f8fa" : "#08090b");
+  themeMeta.setAttribute("content", next === "light" ? "#f6f5f1" : "#1a1a19");
   try {
     localStorage.setItem("pylearn.theme", next);
   } catch {}
   mindMapController?.refreshTheme();
 }
 
-applyTheme(document.documentElement.dataset.theme || "dark");
+applyTheme(document.documentElement.dataset.theme || "light");
 themeToggle.addEventListener("click", () => {
   applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 });
@@ -528,6 +622,7 @@ function setView(name) {
   topbarTitle.textContent = titles[active];
   setMenu(false);
   syncMindMapVisibility(active);
+  if (active === "dashboard") requestAnimationFrame(updateDashboardRail);
 }
 
 function setMenu(open) {
@@ -584,10 +679,22 @@ renderRoadmap("network");
 renderRoadmap("automation");
 
 // Wire the Roadmap / Mind Map visualisation toggle (Python only).
-document.querySelectorAll(".view-switch-btn").forEach((btn) => {
+document.querySelectorAll(".view-switch-btn[data-pymode]").forEach((btn) => {
   btn.addEventListener("click", () => setPythonView(btn.dataset.pymode));
 });
 applyPythonViewUI();
+
+// Wire the dashboard Map / List toggle.
+document.querySelectorAll(".dash-view-switch .view-switch-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setDashboardView(btn.dataset.dashmode));
+});
+applyDashboardViewUI();
+
+if ("ResizeObserver" in window) {
+  new ResizeObserver(() => updateDashboardRail()).observe(
+    document.getElementById("dash-python-map")
+  );
+}
 
 setView(location.hash.slice(1));
 loadState();

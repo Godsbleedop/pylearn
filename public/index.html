@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#08090b" />
+    <meta name="theme-color" content="#f6f5f1" />
     <script>
       try {
         document.documentElement.dataset.theme =
-          localStorage.getItem("pylearn.theme") || "dark";
+          localStorage.getItem("pylearn.theme") || "light";
       } catch {}
     </script>
     <meta name="mobile-web-app-capable" content="yes" />
@@ -17,12 +17,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=4" />
+    <link rel="stylesheet" href="/styles.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -119,50 +119,33 @@
         <div class="content-row">
           <main class="main-content" id="main">
             <section class="view" id="view-dashboard" data-view="dashboard">
-              <div class="page-heading">
-                <h1>Dashboard</h1>
-                <p>Pick up where you left off.</p>
-              </div>
+              <div class="dash">
+                <header class="dash-head">
+                  <p class="dash-kicker">Learning progress</p>
+                  <h1 class="dash-title">Dashboard</h1>
+                </header>
 
-              <div class="dashboard">
-                <div class="dashboard-grid">
-                  <article class="panel panel-wide">
-                    <div class="panel-label">Overall progress</div>
-                    <div class="metric-row">
-                      <strong class="metric" id="overall-count">0 of 0 done</strong>
-                      <span class="metric-note">across all roadmaps</span>
+                <section class="subject" data-subject="python" aria-labelledby="dash-python-title">
+                  <div class="subject-head">
+                    <div>
+                      <h2 class="subject-title" id="dash-python-title">Python</h2>
+                      <p class="subject-count" id="dash-python-count">0 of 0 done</p>
                     </div>
-                    <div
-                      class="progress"
-                      id="overall-progress"
-                      role="progressbar"
-                      aria-label="Overall progress"
-                      aria-valuemin="0"
-                      aria-valuemax="100"
-                      aria-valuenow="0"
-                    >
-                      <div class="progress-fill" id="overall-fill"></div>
+                    <div class="view-switch dash-view-switch" role="tablist" aria-label="Dashboard view">
+                      <button class="view-switch-btn is-active" type="button" role="tab" aria-selected="true" data-dashmode="map">Map</button>
+                      <button class="view-switch-btn" type="button" role="tab" aria-selected="false" data-dashmode="list">List</button>
                     </div>
-                  </article>
+                  </div>
 
-                  <article class="panel">
-                    <div class="panel-label">Current stage</div>
-                    <div class="panel-value" id="current-stage">—</div>
-                    <div class="panel-meta" id="current-stage-meta">—</div>
-                  </article>
+                  <div class="transit-map" id="dash-python-map">
+                    <div class="transit-rail" id="dash-python-rail" aria-hidden="true">
+                      <div class="transit-rail-fill" id="dash-python-rail-fill"></div>
+                    </div>
+                    <ol class="transit-stations" id="dash-python-stations"></ol>
+                  </div>
 
-                  <article class="panel">
-                    <div class="panel-label">Recommended next</div>
-                    <div class="panel-value" id="next-topic">—</div>
-                    <div class="panel-meta" id="next-topic-meta">—</div>
-                    <button class="primary-btn" id="continue-btn" type="button">Continue</button>
-                  </article>
-
-                  <article class="panel panel-wide">
-                    <div class="panel-label">Recently completed</div>
-                    <p class="empty-state" id="recent-list">Nothing completed yet.</p>
-                  </article>
-                </div>
+                  <ol class="plain-list" id="dash-python-list" hidden></ol>
+                </section>
               </div>
             </section>
 
@@ -327,6 +310,6 @@
 
     <div class="notice" id="notice" role="status" hidden></div>
 
-    <script type="module" src="/app.js?v=3"></script>
+    <script type="module" src="/app.js?v=4"></script>
   </body>
 </html>
