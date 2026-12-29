@@ -17,19 +17,26 @@
     <link rel="stylesheet" href="/styles.css?v=6" />
     <style>
       .login-page {
+        position: relative;
         display: flex;
-        flex-direction: column;
         align-items: center;
+        justify-content: center;
         min-height: 100vh;
-        padding: 0 0 32px;
+        padding: 24px 16px;
+        overflow: hidden;
         background: var(--bg);
       }
 
       .login-animation {
-        align-self: stretch;
-        width: auto;
-        height: clamp(160px, 34vw, 680px);
+        position: absolute;
+        top: 50%;
+        left: 0;
+        z-index: 0;
+        width: 100%;
+        height: clamp(220px, 34vw, 560px);
         overflow: hidden;
+        pointer-events: none;
+        transform: translateY(-50%) scaleX(-1);
       }
 
       .login-animation svg {
@@ -43,12 +50,57 @@
       }
 
       .login-card {
-        width: min(420px, calc(100% - 32px));
-        margin-top: 12px;
+        position: relative;
+        z-index: 1;
+        width: min(420px, 100%);
+        margin-left: clamp(0px, 26vw, 320px);
         padding: 28px;
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
+      }
+
+      .login-theme {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        z-index: 5;
+        min-height: 40px;
+        padding: 8px 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card);
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .login-theme:hover {
+        color: var(--text);
+        background: var(--secondary);
+      }
+
+      @media (max-width: 760px) {
+        .login-page {
+          flex-direction: column;
+          justify-content: flex-start;
+          padding: 0 0 32px;
+          overflow: visible;
+        }
+
+        .login-animation {
+          position: relative;
+          top: auto;
+          height: clamp(160px, 34vw, 260px);
+          transform: scaleX(-1);
+        }
+
+        .login-card {
+          width: min(420px, calc(100% - 32px));
+          margin-top: 12px;
+          margin-left: 0;
+        }
       }
 
       .login-brand {
@@ -184,6 +236,8 @@
     </style>
   </head>
   <body>
+    <button class="login-theme" id="login-theme" type="button">Dark mode</button>
+
     <main class="login-page">
       <div class="login-animation" id="login-animation" aria-hidden="true"></div>
 
@@ -270,6 +324,26 @@
         });
         animation.addEventListener("DOMLoaded", () => animation.play());
       }
+
+      const themeButton = document.getElementById("login-theme");
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+      function applyLoginTheme(theme) {
+        const next = theme === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        themeButton.textContent = next === "light" ? "Dark mode" : "Light mode";
+        themeMeta.setAttribute("content", next === "light" ? "#f6f5f1" : "#1a1a19");
+        try {
+          localStorage.setItem("pylearn.theme", next);
+        } catch {}
+      }
+
+      applyLoginTheme(document.documentElement.dataset.theme || "light");
+      themeButton.addEventListener("click", () => {
+        applyLoginTheme(
+          document.documentElement.dataset.theme === "dark" ? "light" : "dark"
+        );
+      });
 
       const form = document.getElementById("login-form");
       try {
