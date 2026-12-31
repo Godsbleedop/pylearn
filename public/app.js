@@ -164,10 +164,55 @@ function createDashboardRow(topic, state) {
 
 function buildDashboard() {
   const root = document.getElementById("dash-subjects");
+  const cardsRoot = document.getElementById("dashboard-cards");
   root.replaceChildren();
+  cardsRoot.replaceChildren();
   dashSubjects.clear();
 
   dashboardSubjects.forEach((subject) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "track-card";
+    card.dataset.subject = subject.id;
+    card.setAttribute("aria-label", `Open ${subject.label} roadmap`);
+
+    const cardHead = document.createElement("span");
+    cardHead.className = "track-card-head";
+    const cardName = document.createElement("span");
+    cardName.className = "track-card-name";
+    cardName.textContent = subject.label;
+    const cardPercent = document.createElement("span");
+    cardPercent.className = "track-card-percent";
+    cardPercent.textContent = "0%";
+    cardHead.append(cardName, cardPercent);
+
+    const cardBar = document.createElement("span");
+    cardBar.className = "track-card-bar";
+    const cardFill = document.createElement("span");
+    cardFill.className = "track-card-fill";
+    cardFill.style.width = "0%";
+    cardBar.append(cardFill);
+
+    const cardMeta = document.createElement("span");
+    cardMeta.className = "track-card-meta";
+    cardMeta.textContent = `0 of ${subject.topics.length} stations`;
+
+    const cardNext = document.createElement("span");
+    cardNext.className = "track-card-next";
+    const cardNextLabel = document.createElement("span");
+    cardNextLabel.className = "track-card-next-label";
+    cardNextLabel.textContent = "Next station";
+    const cardNextTopic = document.createElement("strong");
+    cardNextTopic.className = "track-card-next-topic";
+    cardNextTopic.textContent = "—";
+    cardNext.append(cardNextLabel, cardNextTopic);
+    card.addEventListener("click", () => {
+      location.hash = subject.id;
+    });
+
+    card.append(cardHead, cardBar, cardMeta, cardNext);
+    cardsRoot.append(card);
+
     const section = document.createElement("section");
     section.className = "subject";
     section.dataset.subject = subject.id;
@@ -231,6 +276,11 @@ function buildDashboard() {
     const state = {
       ...subject,
       section,
+      card,
+      cardPercent,
+      cardFill,
+      cardMeta,
+      cardNextTopic,
       countEl: count,
       mapEl,
       listEl,
@@ -297,7 +347,17 @@ function renderDashboard() {
 
   for (const state of dashSubjects.values()) {
     const done = state.topics.filter((topic) => checked[topic.id]).length;
-    state.countEl.textContent = `${done} of ${state.topics.length} done`;
+    const total = state.topics.length;
+    const percent = total ? Math.round((done / total) * 100) : 0;
+    state.countEl.textContent = `${done} of ${total} done · ${percent}%`;
+
+    state.cardPercent.textContent = `${percent}%`;
+    state.cardFill.style.width = `${percent}%`;
+    state.cardMeta.textContent = `${done} of ${total} stations`;
+    const nextTopic = state.topics.find((topic) => !checked[topic.id]);
+    state.cardNextTopic.textContent = nextTopic ? nextTopic.label : "All stations complete";
+    state.card.classList.toggle("is-complete", !nextTopic && total > 0);
+
     const currentIndex = state.topics.findIndex((topic) => !checked[topic.id]);
 
     state.topics.forEach((topic, index) => {
