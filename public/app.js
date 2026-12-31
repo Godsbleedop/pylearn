@@ -110,6 +110,40 @@ async function loadState() {
   }
 }
 /* ---------- Dashboard (stage 2) ---------- */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ROUTE_MAX_STATIONS = 12;
+const DASHVIEW_KEY = "learnmap.dashboardViewMode";
+let dashboardView = "network";
+try {
+  dashboardView = localStorage.getItem(DASHVIEW_KEY) === "list" ? "list" : "network";
+} catch {}
+
+function svgNode(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+
+function formatPercent(done, total) {
+  if (!total) return "0%";
+  const percent = (done / total) * 100;
+  if (percent > 0 && percent < 1) return `${percent.toFixed(1)}%`;
+  return `${Math.round(percent)}%`;
+}
+
+function pickRouteIndices(total, nextIndex) {
+  const indices = new Set();
+  if (total <= ROUTE_MAX_STATIONS) {
+    for (let i = 0; i < total; i++) indices.add(i);
+  } else {
+    for (let i = 0; i < ROUTE_MAX_STATIONS; i++) {
+      indices.add(Math.round((i * (total - 1)) / (ROUTE_MAX_STATIONS - 1)));
+    }
+  }
+  if (nextIndex >= 0) indices.add(nextIndex);
+  return [...indices].sort((a, b) => a - b);
+}
+
 let dashboardSubjects = [];
 function refreshDashboardSubjects() {
   dashboardSubjects = roadmaps
@@ -123,6 +157,7 @@ function refreshDashboardSubjects() {
 refreshDashboardSubjects();
 let dashboardBuilt = false;
 const dashLines = new Map();
+const dashCompact = new Map();
 const dashDepartures = new Map();
 const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -138,13 +173,17 @@ function openSubject(id, element) {
 
 function buildDashboard() {
   const linesRoot = document.getElementById("dash-network-lines");
+  const compactRoot = document.getElementById("dash-compact-list");
   const nextRoot = document.getElementById("dash-next-list");
   linesRoot.replaceChildren();
+  compactRoot.replaceChildren();
   nextRoot.replaceChildren();
   dashLines.clear();
+  dashCompact.clear();
   dashDepartures.clear();
 
   dashboardSubjects.forEach((subject) => {
+    // Network route (SVG)
     const line = document.createElement("button");
     line.type = "button";
     line.className = "network-line";
@@ -153,80 +192,176 @@ function buildDashboard() {
 
     const info = document.createElement("span");
     info.className = "network-line-info";
+    const infoTop = document.createElement("span");
+    infoTop.className = "network-line-top";
     const name = document.createElement("span");
     name.className = "network-line-name";
     name.textContent = subject.label;
+    const percent = document.createElement("span");
+    percent.className = "network-line-percent";
+    percent.textContent = "0%";
+    infoTop.append(name, percent);
     const meta = document.createElement("span");
     meta.className = "network-line-meta";
     meta.textContent = `0 of ${subject.topics.length} stations`;
     const next = document.createElement("span");
     next.className = "network-line-next";
     next.textContent = "—";
-    info.append(name, meta, next);
+    info.append(infoTop, meta, next);
 
     const graphic = document.createElement("span");
     graphic.className = "network-line-graphic";
     graphic.setAttribute("aria-hidden", "true");
-    const base = document.createElement("span");
-    base.className = "network-base";
-    const progress = document.createElement("span");
-    progress.className = "network-progress";
-    const stations = document.createElement("span");
-    stations.className = "network-stations";
-    const ticks = [];
-    subject.topics.forEach((topic, index) => {
-      const tick = document.createElement("span");
-      tick.className = "network-station";
-      tick.style.left =
-        subject.topics.length > 1
-          ? `${(index / (subject.topics.length - 1)) * 100}%`
-          : "50%";
-      stations.append(tick);
-      ticks.push(tick);
+    const svg = svgNode("svg", {
+      class: "network-route",
+      width: "100%",
+      height: "32",
     });
-    const marker = document.createElement("span");
-    marker.className = "network-marker";
-    graphic.append(base, progress, stations, marker);
-
+    const base = svgNode("line", {
+      class: "route-base",
+      x1: "0",
+      y1: "16",
+      x2: "100%",
+      y2: "16",
+    });
+    const progress = svgNode("line", {
+      class: "route-progress",
+      x1: "0",
+      y1: "16",
+      x2: "100%",
+      y2: "16",
+      pathLength: "1000",
+    });
+    const markers = svgNode("g", { class: "route-stations" });
+    svg.append(base, progress, markers);
+    graphic.append(svg);
     line.append(info, graphic);
     line.addEventListener("click", () => openSubject(subject.id, line));
     linesRoot.append(line);
     dashLines.set(subject.id, {
       line,
+      percent,
       meta,
       next,
       progress,
-      marker,
-      ticks,
+      markers,
     });
 
-    const departure = document.createElement("button");
-    departure.type = "button";
-    departure.className = "departure";
+    // Compact list view
+    const compact = document.createElement("button");
+    compact.type = "button";
+    compact.className = "compact-track";
+    compact.dataset.subject = subject.id;
+    compact.setAttribute("aria-label", `Open ${subject.label} roadmap`);
+    const compactTop = document.createElement("span");
+    compactTop.className = "compact-track-top";
+    const compactName = document.createElement("span");
+    compactName.className = "compact-track-name";
+    compactName.textContent = subject.label;
+    const compactPercent = document.createElement("span");
+    compactPercent.className = "compact-track-percent";
+    compactPercent.textContent = "0%";
+    compactTop.append(compactName, compactPercent);
+    const compactBar = document.createElement("span");
+    compactBar.className = "compact-track-bar";
+    const compactFill = document.createElement("span");
+    compactFill.className = "compact-track-fill";
+    compactBar.append(compactFill);
+    const compactBottom = document.createElement("span");
+    compactBottom.className = "compact-track-bottom";
+    const compactMeta = document.createElement("span");
+    compactMeta.className = "compact-track-meta";
+    compactMeta.textContent = `0 of ${subject.topics.length} stations`;
+    const compactNext = document.createElement("span");
+    compactNext.className = "compact-track-next";
+    compactNext.textContent = "—";
+    compactBottom.append(compactMeta, compactNext);
+    compact.append(compactTop, compactBar, compactBottom);
+    compact.addEventListener("click", () => openSubject(subject.id, compact));
+    compactRoot.append(compact);
+    dashCompact.set(subject.id, {
+      button: compact,
+      percent: compactPercent,
+      fill: compactFill,
+      meta: compactMeta,
+      next: compactNext,
+    });
+
+    // Next departures board
+    const departure = document.createElement("div");
+    departure.className = "departure-row";
     departure.dataset.subject = subject.id;
-    departure.setAttribute("aria-label", `Continue ${subject.label}`);
     const departureLine = document.createElement("span");
     departureLine.className = "departure-line";
     departureLine.setAttribute("aria-hidden", "true");
-    const departureText = document.createElement("span");
-    departureText.className = "departure-text";
+    const departureBody = document.createElement("div");
+    departureBody.className = "departure-body";
     const departureTrack = document.createElement("span");
     departureTrack.className = "departure-track";
     departureTrack.textContent = subject.label;
+    const departureNext = document.createElement("span");
+    departureNext.className = "departure-next";
+    const departureNextLabel = document.createElement("span");
+    departureNextLabel.className = "departure-next-label";
+    departureNextLabel.textContent = "Next station:";
     const departureStation = document.createElement("span");
     departureStation.className = "departure-station";
     departureStation.textContent = "—";
-    departureText.append(departureTrack, departureStation);
-    departure.append(departureLine, departureText);
-    departure.addEventListener("click", () => openSubject(subject.id, departure));
+    departureNext.append(departureNextLabel, departureStation);
+    const departureCount = document.createElement("span");
+    departureCount.className = "departure-count";
+    departureCount.textContent = `0 / ${subject.topics.length} stations completed`;
+    departureBody.append(departureTrack, departureNext, departureCount);
+    const departureButton = document.createElement("button");
+    departureButton.type = "button";
+    departureButton.className = "departure-continue";
+    departureButton.textContent = "Continue";
+    departureButton.setAttribute("aria-label", `Continue ${subject.label}`);
+    departureButton.addEventListener("click", () =>
+      openSubject(subject.id, departureButton)
+    );
+    departure.append(departureLine, departureBody, departureButton);
     nextRoot.append(departure);
     dashDepartures.set(subject.id, {
-      button: departure,
+      row: departure,
       station: departureStation,
+      count: departureCount,
+      button: departureButton,
     });
   });
 
   dashboardBuilt = true;
+}
+
+function renderRouteMarkers(lineRecord, subject, currentIndex) {
+  lineRecord.markers.replaceChildren();
+  const total = subject.topics.length;
+  const indices = pickRouteIndices(total, currentIndex);
+  indices.forEach((index) => {
+    const topic = subject.topics[index];
+    const pct = total > 1 ? `${(index / (total - 1)) * 100}%` : "50%";
+    const group = svgNode("g", { class: "route-station" });
+    const ring = svgNode("circle", {
+      class: "route-station-ring",
+      cx: pct,
+      cy: "16",
+      r: "8",
+    });
+    const dot = svgNode("circle", {
+      class: "route-station-dot",
+      cx: pct,
+      cy: "16",
+      r: "4.5",
+    });
+    const isDone = Boolean(checked[topic.id]);
+    const isNext = index === currentIndex;
+    group.classList.toggle("is-done", isDone);
+    group.classList.toggle("is-next", isNext);
+    const title = svgNode("title");
+    title.textContent = topic.label;
+    group.append(ring, dot, title);
+    lineRecord.markers.append(group);
+  });
 }
 
 function formatActivityDate(timestamp) {
@@ -336,58 +471,49 @@ function renderDashboard() {
     const total = subject.topics.length;
     totalCompleted += done;
     totalAvailable += total;
-    const percent = total ? Math.round((done / total) * 100) : 0;
+    const percentText = formatPercent(done, total);
+    const ratio = total ? done / total : 0;
     const currentIndex = subject.topics.findIndex((topic) => !checked[topic.id]);
     const nextTopic = currentIndex >= 0 ? subject.topics[currentIndex] : null;
-    const lastDoneIndex = subject.topics.reduce(
-      (last, topic, index) => (checked[topic.id] ? index : last),
-      -1
-    );
-    const progressIndex = currentIndex === -1 ? total - 1 : currentIndex;
-    const targetIndex = Math.max(progressIndex, lastDoneIndex);
-    const progressRatio =
-      total > 1
-        ? Math.max(0, Math.min(1, targetIndex / (total - 1)))
-        : done > 0
-          ? 1
-          : 0;
 
     const line = dashLines.get(subject.id);
     if (line) {
+      line.percent.textContent = percentText;
       line.meta.textContent = `${done} of ${total} stations`;
       line.next.textContent = nextTopic
         ? `Next: ${nextTopic.label}`
         : "All stations complete";
       line.line.classList.toggle("is-complete", !nextTopic && total > 0);
-      line.progress.style.width = `${progressRatio * 100}%`;
-      line.ticks.forEach((tick, index) => {
-        const topic = subject.topics[index];
-        tick.classList.toggle("is-done", Boolean(checked[topic.id]));
-        tick.classList.toggle("is-current", index === currentIndex);
-      });
-      if (currentIndex >= 0) {
-        line.marker.hidden = false;
-        line.marker.style.left =
-          total > 1 ? `${(currentIndex / (total - 1)) * 100}%` : "50%";
-      } else {
-        line.marker.hidden = true;
-      }
+      line.progress.style.strokeDashoffset = `${1000 * (1 - ratio)}`;
+      renderRouteMarkers(line, subject, currentIndex);
+    }
+
+    const compact = dashCompact.get(subject.id);
+    if (compact) {
+      compact.percent.textContent = percentText;
+      compact.fill.style.width = `${ratio * 100}%`;
+      compact.meta.textContent = `${done} of ${total} stations`;
+      compact.next.textContent = nextTopic ? `Next: ${nextTopic.label}` : "All stations complete";
+      compact.button.classList.toggle("is-complete", !nextTopic && total > 0);
     }
 
     const departure = dashDepartures.get(subject.id);
     if (departure) {
       departure.station.textContent = nextTopic
         ? nextTopic.label
-        : "All stations complete";
-      departure.button.disabled = !nextTopic;
-      departure.button.classList.toggle("is-complete", !nextTopic);
+        : "All stations completed";
+      departure.count.textContent = `${done} / ${total} stations completed`;
+      departure.button.hidden = !nextTopic;
+      departure.row.classList.toggle("is-complete", !nextTopic);
     }
   });
 
-  const overallPercent = totalAvailable
-    ? Math.round((totalCompleted / totalAvailable) * 100)
-    : 0;
-  document.getElementById("stat-percent").textContent = `${overallPercent}%`;
+  const overallPercent = totalAvailable ? (totalCompleted / totalAvailable) * 100 : 0;
+  const overallText =
+    overallPercent > 0 && overallPercent < 1
+      ? `${overallPercent.toFixed(1)}%`
+      : `${Math.round(overallPercent)}%`;
+  document.getElementById("stat-percent").textContent = overallText;
   document.getElementById("stat-completed").textContent = `${totalCompleted}`;
   document.getElementById("stat-available").textContent = `${totalAvailable}`;
   document.getElementById("stat-tracks").textContent = `${dashboardSubjects.length}`;
@@ -397,6 +523,27 @@ function renderDashboard() {
 
   renderWeeklyActivity();
   renderHistory();
+}
+
+function applyDashboardViewUI() {
+  const network = document.getElementById("dash-network-lines");
+  const compact = document.getElementById("dash-compact-list");
+  const showNetwork = dashboardView === "network";
+  network.hidden = !showNetwork;
+  compact.hidden = showNetwork;
+  document.querySelectorAll(".view-switch-btn[data-dashview]").forEach((btn) => {
+    const active = btn.dataset.dashview === dashboardView;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+}
+
+function setDashboardView(mode) {
+  dashboardView = mode === "list" ? "list" : "network";
+  try {
+    localStorage.setItem(DASHVIEW_KEY, dashboardView);
+  } catch {}
+  applyDashboardViewUI();
 }
 
 /* ---------- Interactive roadmap (stage 3) ---------- */
@@ -1077,6 +1224,11 @@ document.querySelectorAll(".view-switch-btn[data-pymode]").forEach((btn) => {
   btn.addEventListener("click", () => setPythonView(btn.dataset.pymode));
 });
 applyPythonViewUI();
+
+document.querySelectorAll(".view-switch-btn[data-dashview]").forEach((btn) => {
+  btn.addEventListener("click", () => setDashboardView(btn.dataset.dashview));
+});
+applyDashboardViewUI();
 
 
 

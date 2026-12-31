@@ -2739,3 +2739,335 @@ button {
     opacity: 0;
   }
 }
+
+/* ---------- Railway network routes, compact list, departures board ---------- */
+.dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dash-head .view-switch {
+  margin-bottom: 0;
+}
+
+.network-line-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.network-line-percent {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: var(--font-variant-numeric);
+}
+
+.network-line-graphic {
+  height: 32px;
+}
+
+.network-route {
+  display: block;
+  width: 100%;
+  height: 32px;
+  overflow: visible;
+}
+
+.route-base {
+  stroke: var(--track);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.route-progress {
+  stroke: var(--line-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  vector-effect: non-scaling-stroke;
+  transition: stroke-dashoffset 650ms var(--ease-out);
+}
+
+.route-station-dot {
+  fill: var(--bg);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  transition:
+    fill 220ms var(--ease-out),
+    stroke 220ms var(--ease-out),
+    stroke-width 220ms var(--ease-out);
+}
+
+.route-station.is-done .route-station-dot {
+  fill: var(--line-color);
+  stroke: var(--line-color);
+}
+
+.route-station.is-next .route-station-dot {
+  fill: var(--bg);
+  stroke: var(--line-color);
+  stroke-width: 2;
+}
+
+.route-station-ring {
+  fill: none;
+  stroke: var(--line-color);
+  stroke-width: 1;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.route-station.is-next .route-station-ring {
+  opacity: 0.5;
+  animation: route-pulse 2600ms ease-out infinite;
+}
+
+@keyframes route-pulse {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.compact-track-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+
+.compact-track {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out);
+}
+
+.compact-track-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compact-track-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.compact-track-percent {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: var(--font-variant-numeric);
+}
+
+.compact-track-bar {
+  display: block;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.compact-track-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--line-color);
+  transition: width 650ms var(--ease-out);
+}
+
+.compact-track-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.compact-track-meta {
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+  font-variant-numeric: var(--font-variant-numeric);
+}
+
+.compact-track-next {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-track:active,
+.compact-track.is-opening,
+.departure-continue:active,
+.departure-continue.is-opening {
+  transform: scale(0.995);
+  transition-duration: 100ms;
+}
+
+.departure-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.departure-row:last-child {
+  border-bottom: 0;
+}
+
+.departure-row .departure-line {
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+}
+
+.departure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.departure-track {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.departure-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.departure-next-label {
+  color: var(--text-secondary);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.departure-row .departure-station {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.departure-count {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: var(--font-variant-numeric);
+}
+
+.departure-continue {
+  flex: none;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .departure-continue:hover {
+    background: var(--secondary);
+    color: var(--text);
+  }
+}
+
+.departure-row.is-complete .departure-station {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.departure-row.is-complete .departure-line {
+  background: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .dash-head {
+    align-items: flex-start;
+  }
+
+  .compact-track-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .departure-row {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .departure-row .departure-line {
+    width: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-progress,
+  .route-station-dot,
+  .compact-track-fill,
+  .compact-track,
+  .departure-continue {
+    transition: none;
+  }
+
+  .route-station.is-next .route-station-ring {
+    animation: none;
+    opacity: 0;
+  }
+}
