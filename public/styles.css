@@ -3071,3 +3071,273 @@ button {
     opacity: 0;
   }
 }
+
+/* ---------- Activity heatmap and weekly graph ---------- */
+.dash-main {
+  min-width: 0;
+}
+
+.dash-main .dash-section + .dash-section {
+  margin-top: 32px;
+}
+
+.heatmap-wrap {
+  padding-top: 4px;
+}
+
+.heatmap-months {
+  display: grid;
+  grid-template-columns: repeat(12, 14px);
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.heatmap-month {
+  overflow: visible;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 14px);
+  grid-auto-columns: 14px;
+  gap: 4px;
+}
+
+.heatmap-day {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.heatmap-day.level-0,
+.heatmap-swatch.level-0 {
+  background: var(--track);
+}
+
+.heatmap-day.level-1,
+.heatmap-swatch.level-1 {
+  background: var(--muted);
+}
+
+.heatmap-day.level-2,
+.heatmap-swatch.level-2 {
+  background: var(--text-secondary);
+}
+
+.heatmap-day.level-3,
+.heatmap-swatch.level-3 {
+  background: var(--text);
+}
+
+.heatmap-day.is-future {
+  visibility: hidden;
+}
+
+.heatmap-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+.heatmap-note {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.heatmap-swatch {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.heatmap-legend-label {
+  margin: 0 2px;
+}
+
+/* Shared hover/focus tooltip */
+.with-tooltip {
+  position: relative;
+}
+
+.with-tooltip::after {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 20;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  content: attr(data-tooltip);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 2px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 120ms;
+}
+
+.with-tooltip:hover::after,
+.with-tooltip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.weekly-day:first-child::after {
+  left: 0;
+  transform: translate(0, 2px);
+}
+
+.weekly-day:first-child:hover::after,
+.weekly-day:first-child:focus-visible::after {
+  transform: translate(0, 0);
+}
+
+.weekly-day:last-child::after {
+  right: 0;
+  left: auto;
+  transform: translate(0, 2px);
+}
+
+.weekly-day:last-child:hover::after,
+.weekly-day:last-child:focus-visible::after {
+  transform: translate(0, 0);
+}
+
+.weekly-chart {
+  height: 96px;
+  padding-top: 6px;
+}
+
+.weekly-day {
+  gap: 4px;
+}
+
+.weekly-value {
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: var(--font-variant-numeric);
+}
+
+.weekly-bar {
+  height: 52px;
+}
+
+.weekly-day-label {
+  white-space: nowrap;
+}
+
+/* Occasional train marker on route appearance */
+.route-train {
+  position: absolute;
+  top: 11px;
+  left: 0%;
+  width: 12px;
+  height: 6px;
+  margin-left: -6px;
+  border-radius: 3px;
+  background: var(--line-color);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.route-train.is-running {
+  animation: train-glide 1100ms var(--ease-out) both;
+}
+
+@keyframes train-glide {
+  0% {
+    left: 0%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    left: var(--train-target, 0%);
+    opacity: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .network-line:hover .route-station.is-done .route-station-dot {
+    stroke: var(--text);
+  }
+
+  .network-line:hover .route-station.is-next .route-station-ring {
+    opacity: 0.85;
+  }
+}
+
+.network-line.is-opening .route-station.is-next .route-station-dot {
+  fill: var(--line-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-train,
+  .with-tooltip::after {
+    transition: none;
+  }
+
+  .route-train.is-running {
+    animation: none;
+    display: none;
+  }
+}
+
+.network-lines.is-view-entering,
+.compact-track-list.is-view-entering {
+  animation: dash-view-enter 180ms var(--ease-out) both;
+}
+
+@keyframes dash-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .network-lines.is-view-entering,
+  .compact-track-list.is-view-entering {
+    animation: none;
+  }
+}

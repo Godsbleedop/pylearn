@@ -29,7 +29,7 @@
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=14" />
+    <link rel="stylesheet" href="/styles.css?v=15" />
   </head>
   <body>
     <div class="app-shell">
@@ -143,14 +143,38 @@
                 </section>
 
                 <div class="dash-layout">
-                  <section class="dash-section dash-network" aria-labelledby="dash-network-title">
-                    <div class="dash-section-head">
-                      <h2 id="dash-network-title">Network</h2>
-                      <span class="dash-section-meta" id="dash-network-meta"></span>
-                    </div>
-                    <div class="network-lines" id="dash-network-lines"></div>
-                    <div class="compact-track-list" id="dash-compact-list" hidden></div>
-                  </section>
+                  <div class="dash-main">
+                    <section class="dash-section dash-network" aria-labelledby="dash-network-title">
+                      <div class="dash-section-head">
+                        <h2 id="dash-network-title">Network</h2>
+                        <span class="dash-section-meta" id="dash-network-meta"></span>
+                      </div>
+                      <div class="network-lines" id="dash-network-lines"></div>
+                      <div class="compact-track-list" id="dash-compact-list" hidden></div>
+                    </section>
+
+                    <section class="dash-section dash-heatmap" aria-labelledby="dash-heatmap-title">
+                      <div class="dash-section-head">
+                        <h2 id="dash-heatmap-title">Activity</h2>
+                        <span class="dash-section-meta">Last 12 weeks</span>
+                      </div>
+                      <div class="heatmap-wrap">
+                        <div class="heatmap-months" id="dash-heatmap-months"></div>
+                        <div class="heatmap-grid" id="dash-heatmap" role="img" aria-label="Daily learning activity for the previous 12 weeks"></div>
+                        <div class="heatmap-footer">
+                          <span class="heatmap-note" id="dash-heatmap-note"></span>
+                          <span class="heatmap-legend" aria-label="Activity legend">
+                            <span class="heatmap-legend-label">Less</span>
+                            <span class="heatmap-swatch level-0"></span>
+                            <span class="heatmap-swatch level-1"></span>
+                            <span class="heatmap-swatch level-2"></span>
+                            <span class="heatmap-swatch level-3"></span>
+                            <span class="heatmap-legend-label">More</span>
+                          </span>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
 
                   <div class="dash-side">
                     <section class="dash-section dash-next" aria-labelledby="dash-next-title">
@@ -203,6 +227,6 @@
 
     <div class="notice" id="notice" role="status" hidden></div>
 
-    <script type="module" src="/app.js?v=13"></script>
+    <script type="module" src="/app.js?v=14"></script>
   </body>
 </html>

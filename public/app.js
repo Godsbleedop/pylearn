@@ -37,28 +37,83 @@ function saveSelectedTracks() {
 const checked = {};
 
 const ACTIVITY_KEY = "learnmap.activity";
+function normalizeActivityLog(raw) {
+  if (!Array.isArray(raw)) return [];
+  const activeByTopic = new Map();
+  const result = [];
+  raw.forEach((event) => {
+    if (!event || typeof event !== "object") return;
+    // Migrate the older { t, id, done } local event format.
+    if (typeof event.done === "boolean" && event.id) {
+      if (event.done) {
+        if (!activeByTopic.has(event.id) && typeof event.t === "number") {
+          const entry = {
+            topicId: event.id,
+            completedAt: event.t,
+            label: event.label || event.id,
+            roadmap: event.roadmap || "",
+          };
+          activeByTopic.set(event.id, entry);
+          result.push(entry);
+        }
+      } else {
+        const entry = activeByTopic.get(event.id);
+        if (entry) {
+          const index = result.indexOf(entry);
+          if (index >= 0) result.splice(index, 1);
+          activeByTopic.delete(event.id);
+        }
+      }
+      return;
+    }
+    if (event.topicId && typeof event.completedAt === "number") {
+      if (!activeByTopic.has(event.topicId)) {
+        const entry = {
+          topicId: event.topicId,
+          completedAt: event.completedAt,
+          label: event.label || event.topicId,
+          roadmap: event.roadmap || "",
+        };
+        activeByTopic.set(event.topicId, entry);
+        result.push(entry);
+      }
+    }
+  });
+  return result;
+}
 function loadActivityLog() {
   try {
-    const value = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || "[]");
-    return Array.isArray(value) ? value : [];
+    const raw = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || "[]");
+    const normalized = normalizeActivityLog(raw);
+    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(normalized));
+    return normalized;
   } catch {
     return [];
   }
 }
 let activityLog = loadActivityLog();
-function recordActivity(id, done) {
-  const topic = allTopics.find((item) => item.id === id);
-  activityLog.push({
-    t: Date.now(),
-    id,
-    label: topic?.label || id,
-    roadmap: topic?.roadmap || "",
-    done,
-  });
+function saveActivityLog() {
   if (activityLog.length > 1000) activityLog = activityLog.slice(-1000);
   try {
     localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activityLog));
   } catch {}
+}
+function recordActivity(id, done) {
+  const existingIndex = activityLog.findIndex((event) => event.topicId === id);
+  if (done) {
+    if (existingIndex >= 0) return;
+    const topic = allTopics.find((item) => item.id === id);
+    activityLog.push({
+      topicId: id,
+      completedAt: Date.now(),
+      label: topic?.label || id,
+      roadmap: topic?.roadmap || "",
+    });
+  } else {
+    if (existingIndex < 0) return;
+    activityLog.splice(existingIndex, 1);
+  }
+  saveActivityLog();
 }
 
 /* ---------- Python visualisation mode (roadmap / mind map) ---------- */
@@ -159,7 +214,7 @@ let dashboardBuilt = false;
 const dashLines = new Map();
 const dashCompact = new Map();
 const dashDepartures = new Map();
-const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function openSubject(id, element) {
   if (element) {
@@ -234,7 +289,10 @@ function buildDashboard() {
     });
     const markers = svgNode("g", { class: "route-stations" });
     svg.append(base, progress, markers);
-    graphic.append(svg);
+    const train = document.createElement("span");
+    train.className = "route-train";
+    train.setAttribute("aria-hidden", "true");
+    graphic.append(svg, train);
     line.append(info, graphic);
     line.addEventListener("click", () => openSubject(subject.id, line));
     linesRoot.append(line);
@@ -245,6 +303,9 @@ function buildDashboard() {
       next,
       progress,
       markers,
+      train,
+      trainTarget: "0%",
+      needsInitial: true,
     });
 
     // Compact list view
@@ -371,12 +432,38 @@ function formatActivityDate(timestamp) {
   });
 }
 
+function formatActivityDateLong(timestamp) {
+  return new Date(timestamp).toLocaleDateString(undefined, {
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function completionTooltip(date, count) {
+  const dateText = new Date(date).toLocaleDateString(undefined, {
+    month: "long",
+    day: "numeric",
+  });
+  return `${dateText} — ${count} ${count === 1 ? "station" : "stations"} completed`;
+}
+
+function startOfDay(date) {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
+function dayKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate()
+  ).padStart(2, "0")}`;
+}
+
 function renderWeeklyActivity() {
   const root = document.getElementById("dash-weekly-chart");
   const meta = document.getElementById("dash-weekly-meta");
   root.replaceChildren();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfDay(new Date());
   const days = [];
   for (let offset = 6; offset >= 0; offset--) {
     const date = new Date(today);
@@ -384,7 +471,7 @@ function renderWeeklyActivity() {
     const start = date.getTime();
     const end = start + 24 * 60 * 60 * 1000;
     const count = activityLog.filter(
-      (event) => event.done && event.t >= start && event.t < end
+      (event) => event.completedAt >= start && event.completedAt < end
     ).length;
     days.push({ date, count });
   }
@@ -393,8 +480,15 @@ function renderWeeklyActivity() {
   meta.textContent = total ? `${total} this week` : "No activity yet";
 
   days.forEach((day) => {
+    const tip = completionTooltip(day.date, day.count);
     const column = document.createElement("span");
-    column.className = "weekly-day";
+    column.className = "weekly-day with-tooltip";
+    column.dataset.tooltip = tip;
+    column.setAttribute("aria-label", tip);
+    column.tabIndex = 0;
+    const value = document.createElement("span");
+    value.className = "weekly-value";
+    value.textContent = `${day.count}`;
     const bar = document.createElement("span");
     bar.className = "weekly-bar";
     const fill = document.createElement("span");
@@ -403,16 +497,75 @@ function renderWeeklyActivity() {
     bar.append(fill);
     const label = document.createElement("span");
     label.className = "weekly-day-label";
-    label.textContent = WEEKDAY_INITIALS[day.date.getDay()];
-    column.append(bar, label);
+    label.textContent = WEEKDAY_LABELS[day.date.getDay()];
+    column.append(value, bar, label);
     root.append(column);
   });
+}
+
+function renderHeatmap() {
+  const grid = document.getElementById("dash-heatmap");
+  const months = document.getElementById("dash-heatmap-months");
+  const note = document.getElementById("dash-heatmap-note");
+  if (!grid || !months) return;
+  grid.replaceChildren();
+  months.replaceChildren();
+  const today = startOfDay(new Date());
+  const endWeekStart = new Date(today);
+  endWeekStart.setDate(today.getDate() - today.getDay());
+  const weeks = 12;
+  const start = new Date(endWeekStart);
+  start.setDate(endWeekStart.getDate() - (weeks - 1) * 7);
+
+  const counts = new Map();
+  activityLog.forEach((event) => {
+    const date = startOfDay(new Date(event.completedAt));
+    const key = dayKey(date);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+
+  let lastMonth = -1;
+  for (let week = 0; week < weeks; week++) {
+    const weekStart = new Date(start);
+    weekStart.setDate(start.getDate() + week * 7);
+    const label = document.createElement("span");
+    label.className = "heatmap-month";
+    if (weekStart.getMonth() !== lastMonth) {
+      label.textContent = weekStart.toLocaleDateString(undefined, { month: "short" });
+      lastMonth = weekStart.getMonth();
+    }
+    months.append(label);
+  }
+
+  for (let week = 0; week < weeks; week++) {
+    for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + week * 7 + dayIndex);
+      const future = date > today;
+      const count = future ? 0 : counts.get(dayKey(date)) || 0;
+      const level = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : 3;
+      const cell = document.createElement("span");
+      cell.className = `heatmap-day level-${level}${future ? " is-future" : ""}`;
+      if (!future) {
+        const tip = completionTooltip(date, count);
+        cell.classList.add("with-tooltip");
+        cell.dataset.tooltip = tip;
+        cell.setAttribute("aria-label", tip);
+        cell.tabIndex = 0;
+      }
+      grid.append(cell);
+    }
+  }
+
+  note.textContent = activityLog.length
+    ? "Recorded on this device."
+    : "No activity recorded on this device yet.";
 }
 
 function renderHistory() {
   const root = document.getElementById("dash-history");
   root.replaceChildren();
-  const doneEvents = activityLog.filter((event) => event.done);
+  const doneEvents = [...activityLog].sort((a, b) => a.completedAt - b.completedAt);
   if (!doneEvents.length) {
     const empty = document.createElement("p");
     empty.className = "history-empty";
@@ -421,7 +574,7 @@ function renderHistory() {
     return;
   }
   const monthCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const monthCount = doneEvents.filter((event) => event.t >= monthCutoff).length;
+  const monthCount = doneEvents.filter((event) => event.completedAt >= monthCutoff).length;
   const last = doneEvents[doneEvents.length - 1];
 
   const stats = document.createElement("div");
@@ -440,7 +593,7 @@ function renderHistory() {
   };
   addStat("Last 30 days", `${monthCount}`);
   addStat("All-time check-ins", `${doneEvents.length}`);
-  addStat("Last activity", formatActivityDate(last.t));
+  addStat("Last activity", formatActivityDate(last.completedAt));
   root.append(stats);
 
   const recent = doneEvents.slice(-3).reverse();
@@ -451,10 +604,10 @@ function renderHistory() {
     row.className = "history-event";
     const name = document.createElement("span");
     name.className = "history-event-name";
-    name.textContent = event.label || event.id;
+    name.textContent = event.label || event.topicId;
     const date = document.createElement("span");
     date.className = "history-event-date";
-    date.textContent = formatActivityDate(event.t);
+    date.textContent = formatActivityDate(event.completedAt);
     row.append(name, date);
     recentList.append(row);
   });
@@ -484,7 +637,20 @@ function renderDashboard() {
         ? `Next: ${nextTopic.label}`
         : "All stations complete";
       line.line.classList.toggle("is-complete", !nextTopic && total > 0);
-      line.progress.style.strokeDashoffset = `${1000 * (1 - ratio)}`;
+      const targetOffset = 1000 * (1 - ratio);
+      if (line.needsInitial) {
+        line.needsInitial = false;
+        line.progress.style.transition = "none";
+        line.progress.style.strokeDashoffset = "1000";
+        void line.progress.getBoundingClientRect();
+        requestAnimationFrame(() => {
+          line.progress.style.transition = "";
+          line.progress.style.strokeDashoffset = `${targetOffset}`;
+        });
+      } else {
+        line.progress.style.strokeDashoffset = `${targetOffset}`;
+      }
+      line.trainTarget = `${ratio * 100}%`;
       renderRouteMarkers(line, subject, currentIndex);
     }
 
@@ -521,6 +687,7 @@ function renderDashboard() {
     dashboardSubjects.length === 1 ? "line" : "lines"
   }`;
 
+  renderHeatmap();
   renderWeeklyActivity();
   renderHistory();
 }
@@ -544,6 +711,37 @@ function setDashboardView(mode) {
     localStorage.setItem(DASHVIEW_KEY, dashboardView);
   } catch {}
   applyDashboardViewUI();
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const root = document.getElementById(
+      dashboardView === "network" ? "dash-network-lines" : "dash-compact-list"
+    );
+    if (root) {
+      root.classList.remove("is-view-entering");
+      void root.offsetWidth;
+      root.classList.add("is-view-entering");
+    }
+  }
+}
+
+let routeTrainTimer = null;
+function runRouteTrains() {
+  if (!dashLines.size) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  clearTimeout(routeTrainTimer);
+  let anyRunning = false;
+  for (const line of dashLines.values()) {
+    if (line.trainTarget === "0%" || line.line.hidden) continue;
+    line.train.classList.remove("is-running");
+    void line.train.offsetWidth;
+    line.train.style.setProperty("--train-target", line.trainTarget);
+    line.train.classList.add("is-running");
+    anyRunning = true;
+  }
+  if (anyRunning) {
+    routeTrainTimer = setTimeout(() => {
+      for (const line of dashLines.values()) line.train.classList.remove("is-running");
+    }, 1300);
+  }
 }
 
 /* ---------- Interactive roadmap (stage 3) ---------- */
@@ -1156,6 +1354,9 @@ function setView(name) {
   setMenu(false);
   setPanel(false);
   syncMindMapVisibility(active);
+  if (active === "dashboard" && dashboardView === "network") {
+    requestAnimationFrame(runRouteTrains);
+  }
 }
 
 function setMenu(open) {
