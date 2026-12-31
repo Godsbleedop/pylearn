@@ -1,10 +1,10 @@
-const CACHE_NAME = "learnmap-shell-v21";
+const CACHE_NAME = "learnmap-shell-v22";
 const ASSETS = [
   "/",
   "/index.html",
   "/login.html",
-  "/styles.css?v=11",
-  "/app.js?v=10",
+  "/styles.css?v=12",
+  "/app.js?v=11",
   "/roadmaps.js?v=3",
   "/mindmap.js?v=2",
   "/lottie_light.min.js?v=1",

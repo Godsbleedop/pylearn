@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=11" />
+    <link rel="stylesheet" href="/styles.css?v=12" />
     <style>
       .login-page {
         position: relative;
@@ -379,16 +379,28 @@
 
       function applyLoginTheme(theme, reloadAnimation = true) {
         const next = theme === "dark" ? "dark" : "light";
-        document.documentElement.dataset.theme = next;
-        themeButton.setAttribute(
-          "aria-label",
-          next === "light" ? "Switch to dark mode" : "Switch to light mode"
-        );
-        themeMeta.setAttribute("content", next === "light" ? "#f6f5f1" : "#1a1a19");
-        try {
-          localStorage.setItem("pylearn.theme", next);
-        } catch {}
-        if (reloadAnimation) loadMetroAnimation(next);
+        const commit = () => {
+          document.documentElement.dataset.theme = next;
+          themeButton.setAttribute(
+            "aria-label",
+            next === "light" ? "Switch to dark mode" : "Switch to light mode"
+          );
+          themeMeta.setAttribute("content", next === "light" ? "#f6f5f1" : "#1a1a19");
+          try {
+            localStorage.setItem("pylearn.theme", next);
+          } catch {}
+          if (reloadAnimation) loadMetroAnimation(next);
+        };
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (
+          !reduce &&
+          document.startViewTransition &&
+          document.documentElement.dataset.theme !== next
+        ) {
+          document.startViewTransition(commit);
+        } else {
+          commit();
+        }
       }
 
       const initialTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";

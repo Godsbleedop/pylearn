@@ -26,6 +26,7 @@
   --radius-lg: 8px;
   --transition: 140ms ease;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 html[data-theme="light"] {
@@ -1918,13 +1919,24 @@ button {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--transition),
-    background var(--transition);
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    transform 160ms var(--ease-out);
+  animation: card-enter 280ms var(--ease-out) both;
 }
 
-.track-pick:hover {
-  border-color: var(--text-secondary);
-  background: var(--secondary);
+@media (hover: hover) and (pointer: fine) {
+  .track-pick:hover {
+    border-color: var(--text-secondary);
+    background-color: var(--secondary);
+    transform: translateY(-1px);
+  }
+}
+
+.track-pick:active,
+.track-pick.is-selecting {
+  transform: scale(0.985);
+  transition-duration: 100ms;
 }
 
 .track-pick.is-current {
@@ -2012,13 +2024,24 @@ button {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--transition),
-    background var(--transition);
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out),
+    transform 160ms var(--ease-out);
+  animation: card-enter 280ms var(--ease-out) both;
 }
 
-.track-card:hover {
-  border-color: var(--text-secondary);
-  background: var(--secondary);
+@media (hover: hover) and (pointer: fine) {
+  .track-card:hover {
+    border-color: var(--text-secondary);
+    background-color: var(--secondary);
+    transform: translateY(-2px);
+  }
+}
+
+.track-card:active,
+.track-card.is-opening {
+  transform: scale(0.985);
+  transition-duration: 100ms;
 }
 
 .track-card-head {
@@ -2106,5 +2129,72 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .track-card-fill {
     transition: none;
+  }
+}
+
+
+/* ---------- Card selection and theme motion ---------- */
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.track-cards > .track-card:nth-child(2),
+.onboarding-lines > .track-pick:nth-child(2) {
+  animation-delay: 35ms;
+}
+
+.track-cards > .track-card:nth-child(3),
+.onboarding-lines > .track-pick:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.track-cards > .track-card:nth-child(4),
+.onboarding-lines > .track-pick:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+.track-cards > .track-card:nth-child(n + 5),
+.onboarding-lines > .track-pick:nth-child(n + 5) {
+  animation-delay: 130ms;
+}
+
+/* Smooth crossfade when switching light/dark themes (View Transitions API). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-card,
+  .track-pick {
+    animation: none;
+  }
+
+  .track-card,
+  .track-pick,
+  .track-card-fill {
+    transition: none;
+  }
+
+  .track-card:hover,
+  .track-pick:hover,
+  .track-card:active,
+  .track-pick:active,
+  .track-card.is-opening,
+  .track-pick.is-selecting {
+    transform: none;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.01ms;
   }
 }

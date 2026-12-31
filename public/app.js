@@ -141,9 +141,11 @@ function buildDashboard() {
     cardNextTopic.className = "track-card-next-topic";
     cardNextTopic.textContent = "—";
     cardNext.append(cardNextLabel, cardNextTopic);
-    card.addEventListener("click", () => {
-      location.hash = subject.id;
-    });
+    card.addEventListener("click", () =>
+      activateCard(card, "is-opening", () => {
+        location.hash = subject.id;
+      })
+    );
 
     card.append(cardHead, cardBar, cardMeta, cardNext);
     cardsRoot.append(card);
@@ -473,13 +475,25 @@ const themeMeta = document.querySelector('meta[name="theme-color"]');
 
 function applyTheme(theme) {
   const next = theme === "light" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  themeLabel.textContent = next === "light" ? "Dark mode" : "Light mode";
-  themeMeta.setAttribute("content", next === "light" ? "#f6f5f1" : "#1a1a19");
-  try {
-    localStorage.setItem("pylearn.theme", next);
-  } catch {}
-  mindMapController?.refreshTheme();
+  const commit = () => {
+    document.documentElement.dataset.theme = next;
+    themeLabel.textContent = next === "light" ? "Dark mode" : "Light mode";
+    themeMeta.setAttribute("content", next === "light" ? "#f6f5f1" : "#1a1a19");
+    try {
+      localStorage.setItem("pylearn.theme", next);
+    } catch {}
+    mindMapController?.refreshTheme();
+  };
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (
+    !reduce &&
+    document.startViewTransition &&
+    document.documentElement.dataset.theme !== next
+  ) {
+    document.startViewTransition(commit);
+  } else {
+    commit();
+  }
 }
 
 applyTheme(document.documentElement.dataset.theme || "light");
@@ -649,6 +663,21 @@ const panelToggle = document.getElementById("panel-toggle");
 const closePanelButton = document.getElementById("close-panel");
 const mobileQuery = window.matchMedia("(max-width: 900px)");
 
+function activateCard(card, activeClass, action) {
+  if (card.dataset.animating === "true") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    action();
+    return;
+  }
+  card.dataset.animating = "true";
+  card.classList.add(activeClass);
+  setTimeout(() => {
+    delete card.dataset.animating;
+    card.classList.remove(activeClass);
+    action();
+  }, 140);
+}
+
 function buildOnboarding() {
   const root = document.getElementById("onboarding-lines");
   if (!root) return;
@@ -676,7 +705,9 @@ function buildOnboarding() {
     text.append(name, meta);
 
     button.append(line, text);
-    button.addEventListener("click", () => addTrackToPath(roadmap.id));
+    button.addEventListener("click", () =>
+      activateCard(button, "is-selecting", () => addTrackToPath(roadmap.id))
+    );
     root.append(button);
   });
 }
