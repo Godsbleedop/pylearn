@@ -3,7 +3,7 @@
 // It reuses the roadmap data from public/roadmaps.js and the shared `checked`
 // progress object owned by app.js, so both views stay in sync.
 
-import { roadmaps } from "./roadmaps.js?v=2";
+import { roadmaps } from "./roadmaps.js?v=3";
 
 const ROOT_ID = "py-root";
 

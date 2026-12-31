@@ -459,6 +459,13 @@ button {
   font-size: 13px;
 }
 
+.panel-desc {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 /* ---------- Existing cards (styled, content unchanged) ---------- */
 .card {
   padding: 20px;
@@ -1531,6 +1538,42 @@ button {
 .track-pick[data-subject="cpp"],
 .track-card[data-subject="cpp"] {
   --line-color: #6f8491;
+}
+
+.subject[data-subject="cybersecurity"],
+.track-pick[data-subject="cybersecurity"],
+.track-card[data-subject="cybersecurity"] {
+  --line-color: #8a6f82;
+}
+
+.subject[data-subject="rust"],
+.track-pick[data-subject="rust"],
+.track-card[data-subject="rust"] {
+  --line-color: #a26f54;
+}
+
+.subject[data-subject="csharp"],
+.track-pick[data-subject="csharp"],
+.track-card[data-subject="csharp"] {
+  --line-color: #6f7ba8;
+}
+
+.subject[data-subject="lua"],
+.track-pick[data-subject="lua"],
+.track-card[data-subject="lua"] {
+  --line-color: #5f8a8a;
+}
+
+.subject[data-subject="gdscript"],
+.track-pick[data-subject="gdscript"],
+.track-card[data-subject="gdscript"] {
+  --line-color: #8a8f62;
+}
+
+.subject[data-subject="java"],
+.track-pick[data-subject="java"],
+.track-card[data-subject="java"] {
+  --line-color: #9b806a;
 }
 
 .subject[data-subject="network"],

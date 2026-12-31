@@ -2,14 +2,11 @@
 // Task 2: GET /api/state on load, ask for the passcode once, keep it in localStorage
 // Task 5: PUT /api/state after each change, show a retry message if it fails
 
-import { roadmaps, getTopics } from "./roadmaps.js?v=2";
+import { roadmaps, getTopics } from "./roadmaps.js?v=3";
 
-const roadmapLabels = {
-  python: "Python",
-  cpp: "C++",
-  network: "Networking",
-  automation: "Automation",
-};
+const roadmapLabels = Object.fromEntries(
+  roadmaps.map((roadmap) => [roadmap.id, roadmap.label || roadmap.id])
+);
 const allTopics = roadmaps.flatMap((roadmap) =>
   getTopics(roadmap).map((topic) => ({ ...topic, roadmap: roadmap.id }))
 );
@@ -100,74 +97,12 @@ function refreshDashboardSubjects() {
 }
 refreshDashboardSubjects();
 let dashboardBuilt = false;
-const dashSubjects = new Map();
-
-function readDashboardView(id) {
-  try {
-    return localStorage.getItem(`learnmap.dashboardView.${id}`) === "list" ? "list" : "map";
-  } catch {
-    return "map";
-  }
-}
-
-function createDashboardRow(topic, state) {
-  const detailed = { ...topic };
-
-  const row = document.createElement("li");
-  row.className = "station-row";
-  row.dataset.topicId = topic.id;
-
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "station-toggle";
-  const dot = document.createElement("span");
-  dot.className = "station-dot";
-  dot.setAttribute("aria-hidden", "true");
-  toggle.append(dot);
-  toggle.addEventListener("click", () => toggleTopic(topic.id));
-
-  const label = document.createElement("button");
-  label.type = "button";
-  label.className = "station-label";
-  label.textContent = topic.label;
-  label.addEventListener("click", () => showTopicDetails(detailed));
-
-  row.append(toggle, label);
-  state.mapRows.set(topic.id, row);
-
-  const plainRow = document.createElement("li");
-  plainRow.className = "plain-row";
-  plainRow.dataset.topicId = topic.id;
-
-  const plainToggle = document.createElement("button");
-  plainToggle.type = "button";
-  plainToggle.className = "plain-toggle";
-  const mark = document.createElement("span");
-  mark.className = "plain-mark";
-  mark.setAttribute("aria-hidden", "true");
-  mark.innerHTML =
-    '<svg class="plain-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.7 11.6 12.5 4.8"/></svg>';
-  plainToggle.append(mark);
-  plainToggle.addEventListener("click", () => toggleTopic(topic.id));
-
-  const plainLabel = document.createElement("button");
-  plainLabel.type = "button";
-  plainLabel.className = "plain-label";
-  plainLabel.textContent = topic.label;
-  plainLabel.addEventListener("click", () => showTopicDetails(detailed));
-
-  plainRow.append(plainToggle, plainLabel);
-  state.listRows.set(topic.id, plainRow);
-
-  return { row, plainRow };
-}
+const dashCards = new Map();
 
 function buildDashboard() {
-  const root = document.getElementById("dash-subjects");
   const cardsRoot = document.getElementById("dashboard-cards");
-  root.replaceChildren();
   cardsRoot.replaceChildren();
-  dashSubjects.clear();
+  dashCards.clear();
 
   dashboardSubjects.forEach((subject) => {
     const card = document.createElement("button");
@@ -212,193 +147,29 @@ function buildDashboard() {
 
     card.append(cardHead, cardBar, cardMeta, cardNext);
     cardsRoot.append(card);
-
-    const section = document.createElement("section");
-    section.className = "subject";
-    section.dataset.subject = subject.id;
-    section.setAttribute("aria-labelledby", `dash-${subject.id}-title`);
-
-    const head = document.createElement("div");
-    head.className = "subject-head";
-
-    const titleWrap = document.createElement("div");
-    const title = document.createElement("h2");
-    title.className = "subject-title";
-    title.id = `dash-${subject.id}-title`;
-    title.textContent = subject.label;
-    const count = document.createElement("p");
-    count.className = "subject-count";
-    count.id = `dash-${subject.id}-count`;
-    count.textContent = `0 of ${subject.topics.length} done`;
-    titleWrap.append(title, count);
-
-    const viewSwitch = document.createElement("div");
-    viewSwitch.className = "view-switch dash-view-switch";
-    viewSwitch.setAttribute("role", "tablist");
-    viewSwitch.setAttribute("aria-label", `${subject.label} view`);
-    const mapButton = document.createElement("button");
-    mapButton.type = "button";
-    mapButton.className = "view-switch-btn";
-    mapButton.setAttribute("role", "tab");
-    mapButton.dataset.dashmode = "map";
-    mapButton.textContent = "Map";
-    const listButton = document.createElement("button");
-    listButton.type = "button";
-    listButton.className = "view-switch-btn";
-    listButton.setAttribute("role", "tab");
-    listButton.dataset.dashmode = "list";
-    listButton.textContent = "List";
-    viewSwitch.append(mapButton, listButton);
-    head.append(titleWrap, viewSwitch);
-
-    const mapEl = document.createElement("div");
-    mapEl.className = "transit-map";
-    mapEl.id = `dash-${subject.id}-map`;
-
-    const railEl = document.createElement("div");
-    railEl.className = "transit-rail";
-    railEl.id = `dash-${subject.id}-rail`;
-    railEl.setAttribute("aria-hidden", "true");
-    const fillEl = document.createElement("div");
-    fillEl.className = "transit-rail-fill";
-    fillEl.id = `dash-${subject.id}-rail-fill`;
-    railEl.append(fillEl);
-
-    const stationsEl = document.createElement("ol");
-    stationsEl.className = "transit-stations";
-    stationsEl.id = `dash-${subject.id}-stations`;
-    mapEl.append(railEl, stationsEl);
-
-    const listEl = document.createElement("ol");
-    listEl.className = "plain-list";
-    listEl.id = `dash-${subject.id}-list`;
-
-    const state = {
-      ...subject,
-      section,
-      card,
-      cardPercent,
-      cardFill,
-      cardMeta,
-      cardNextTopic,
-      countEl: count,
-      mapEl,
-      listEl,
-      railEl,
-      fillEl,
-      mapRows: new Map(),
-      listRows: new Map(),
-      view: readDashboardView(subject.id),
-    };
-
-    subject.topics.forEach((topic) => {
-      const { row, plainRow } = createDashboardRow(topic, state);
-      stationsEl.append(row);
-      listEl.append(plainRow);
-    });
-
-    section.append(head, mapEl, listEl);
-    root.append(section);
-    dashSubjects.set(subject.id, state);
-
-    mapButton.addEventListener("click", () => setDashboardView(subject.id, "map"));
-    listButton.addEventListener("click", () => setDashboardView(subject.id, "list"));
+    dashCards.set(subject.id, { card, cardPercent, cardFill, cardMeta, cardNextTopic });
   });
 
   dashboardBuilt = true;
 }
 
-function updateDashboardRail(state) {
-  if (state.view !== "map" || state.mapEl.hidden || !state.topics.length) return;
-
-  const rows = state.topics.map((topic) => state.mapRows.get(topic.id));
-  const mapRect = state.mapEl.getBoundingClientRect();
-  if (!mapRect.height) return;
-
-  const center = (row) => {
-    const rect = row.getBoundingClientRect();
-    return rect.top + rect.height / 2 - mapRect.top;
-  };
-  const top = center(rows[0]);
-  const bottom = center(rows[rows.length - 1]);
-  state.railEl.style.top = `${top}px`;
-  state.railEl.style.height = `${Math.max(bottom - top, 0)}px`;
-
-  const currentIndex = state.topics.findIndex((topic) => !checked[topic.id]);
-  const lastDoneIndex = state.topics.reduce(
-    (last, topic, index) => (checked[topic.id] ? index : last),
-    -1
-  );
-  const progressIndex = currentIndex === -1 ? rows.length - 1 : currentIndex;
-  const targetIndex = Math.max(progressIndex, lastDoneIndex);
-  const fillHeight = Math.max(0, center(rows[targetIndex]) - top);
-  state.fillEl.style.height = `${fillHeight}px`;
-}
-
-function updateAllDashboardRails() {
-  for (const state of dashSubjects.values()) updateDashboardRail(state);
-}
-
 function renderDashboard() {
-  if (!dashboardBuilt) {
-    buildDashboard();
-    applyDashboardViewUI();
-  }
+  if (!dashboardBuilt) buildDashboard();
 
-  for (const state of dashSubjects.values()) {
-    const done = state.topics.filter((topic) => checked[topic.id]).length;
-    const total = state.topics.length;
+  for (const subject of dashboardSubjects) {
+    const card = dashCards.get(subject.id);
+    if (!card) continue;
+    const done = subject.topics.filter((topic) => checked[topic.id]).length;
+    const total = subject.topics.length;
     const percent = total ? Math.round((done / total) * 100) : 0;
-    state.countEl.textContent = `${done} of ${total} done · ${percent}%`;
+    const nextTopic = subject.topics.find((topic) => !checked[topic.id]);
 
-    state.cardPercent.textContent = `${percent}%`;
-    state.cardFill.style.width = `${percent}%`;
-    state.cardMeta.textContent = `${done} of ${total} stations`;
-    const nextTopic = state.topics.find((topic) => !checked[topic.id]);
-    state.cardNextTopic.textContent = nextTopic ? nextTopic.label : "All stations complete";
-    state.card.classList.toggle("is-complete", !nextTopic && total > 0);
-
-    const currentIndex = state.topics.findIndex((topic) => !checked[topic.id]);
-
-    state.topics.forEach((topic, index) => {
-      const isDone = Boolean(checked[topic.id]);
-      const isCurrent = !isDone && index === currentIndex;
-      [state.mapRows.get(topic.id), state.listRows.get(topic.id)].forEach((row) => {
-        row.classList.toggle("is-done", isDone);
-        row.classList.toggle("is-current", isCurrent);
-        row.classList.toggle("is-upcoming", !isDone && !isCurrent);
-        const toggle = row.querySelector("button");
-        toggle.setAttribute("aria-pressed", String(isDone));
-        toggle.setAttribute("aria-label", `${isDone ? "Unmark" : "Mark"} ${topic.label}`);
-      });
-    });
-
-    updateDashboardRail(state);
+    card.cardPercent.textContent = `${percent}%`;
+    card.cardFill.style.width = `${percent}%`;
+    card.cardMeta.textContent = `${done} of ${total} stations`;
+    card.cardNextTopic.textContent = nextTopic ? nextTopic.label : "All stations complete";
+    card.card.classList.toggle("is-complete", !nextTopic && total > 0);
   }
-}
-
-function applyDashboardViewUI() {
-  for (const state of dashSubjects.values()) {
-    const showMap = state.view === "map";
-    state.mapEl.hidden = !showMap;
-    state.listEl.hidden = showMap;
-    state.section.querySelectorAll(".dash-view-switch .view-switch-btn").forEach((btn) => {
-      const active = btn.dataset.dashmode === state.view;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-selected", String(active));
-    });
-  }
-}
-
-function setDashboardView(id, mode) {
-  const state = dashSubjects.get(id);
-  if (!state) return;
-  state.view = mode === "list" ? "list" : "map";
-  try {
-    localStorage.setItem(`learnmap.dashboardView.${id}`, state.view);
-  } catch {}
-  applyDashboardViewUI();
-  renderDashboard();
 }
 
 /* ---------- Interactive roadmap (stage 3) ---------- */
@@ -465,6 +236,11 @@ function showTopicDetails(topic) {
   document.getElementById("panel-title").textContent = topic.label;
   document.getElementById("panel-meta").textContent =
     `${roadmapLabels[topic.roadmap]} · ${topic.path.join(" · ")}`;
+  const panelDesc = document.getElementById("panel-desc");
+  if (panelDesc) {
+    panelDesc.textContent = topic.description || "";
+    panelDesc.hidden = !topic.description;
+  }
   refreshPanelStatus();
   setPanel(true);
 }
@@ -711,14 +487,153 @@ themeToggle.addEventListener("click", () => {
   applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 });
 
+/* ---------- Dynamic subject navigation and views ---------- */
+const subjectMarks = {
+  cybersecurity: "CS",
+  rust: "Rs",
+  csharp: "C#",
+  lua: "Lua",
+  gdscript: "GD",
+  java: "Ja",
+};
+const subjectIcons = {
+  python: '<svg class="nav-icon nav-icon-language" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.914 0C5.421 0 5.629 2.815 5.629 2.815l.007 1.918h6.46v.99H3.017S0 5.415 0 11.856c0 6.44 2.634 6.209 2.634 6.209h1.572v-2.986s-.084-2.634 2.593-2.634h4.47s2.503.04 2.503-2.416V2.869S13.802 0 11.914 0zM8.356 1.352a.811.811 0 1 1 0 1.623.811.811 0 0 1 0-1.623zm7.825 4.247v2.986s.084 2.634-2.593 2.634h-4.47s-2.503-.04-2.503 2.416v6.161s-.152 3.823 3.433 3.823c0 0 4.442.09 4.442-3.823v-2.986h-4.44v-1.062h6.46s2.634.298 2.634-6.143c0 0 .084-2.634-2.634-2.634l-1.572 0z" /></svg>',
+  cpp: '<svg class="nav-icon nav-icon-language" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 20.8 6.9v10.2L12 22.2 3.2 17.1V6.9L12 1.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><text x="12" y="15" text-anchor="middle" font-size="9.5" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">C++</text></svg>',
+  network: '<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="3" cy="8" r="1.5" /><circle cx="13" cy="3" r="1.5" /><circle cx="13" cy="13" r="1.5" /><path d="M4.5 8h7M12 4.3 4.6 7.2M12 11.7 4.6 8.8" /></svg>',
+  automation: '<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 8l3 5M11 3l3 5-3 5M9 3 7 13" /></svg>',
+};
+
+function subjectIcon(id) {
+  if (subjectIcons[id]) return subjectIcons[id];
+  const mark = subjectMarks[id] || roadmapLabels[id]?.slice(0, 2) || "?";
+  return `<svg class="nav-icon nav-icon-language" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="16" text-anchor="middle" font-size="${mark.length > 2 ? 8 : 10}" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">${mark}</text></svg>`;
+}
+
+function buildSubjectUI() {
+  const nav = document.querySelector(".nav");
+  const main = document.getElementById("main");
+  roadmaps.forEach((roadmap) => {
+    const id = roadmap.id;
+    const label = roadmapLabels[id] || id;
+    const heading =
+      id === "network"
+        ? "Networking Roadmap"
+        : id === "automation"
+          ? "Network Automation"
+          : `${label} Roadmap`;
+    const cardTitle =
+      id === "network"
+        ? "Networking + security basics"
+        : id === "automation"
+          ? "Network automation with Python"
+          : label;
+    const description = roadmap.description || `${label} learning path.`;
+
+    const navButton = document.createElement("button");
+    navButton.className = "nav-item";
+    navButton.type = "button";
+    navButton.dataset.view = id;
+    navButton.setAttribute("aria-label", `${label} Roadmap`);
+    navButton.innerHTML = `${subjectIcon(id)}<span class="nav-label">${heading}</span>`;
+    nav.append(navButton);
+
+    const section = document.createElement("section");
+    section.className = "view";
+    section.id = `view-${id}`;
+    section.dataset.view = id;
+    section.hidden = true;
+
+    const headingWrap = document.createElement("div");
+    headingWrap.className = "page-heading";
+    const h1 = document.createElement("h1");
+    h1.textContent = heading;
+    const p = document.createElement("p");
+    p.textContent = description;
+    headingWrap.append(h1, p);
+
+    const card = document.createElement("section");
+    card.className = "card";
+    card.dataset.roadmap = id;
+    card.setAttribute("aria-labelledby", `${id}-title`);
+
+    const cardHead = document.createElement("div");
+    cardHead.className = "card-head";
+    const h2 = document.createElement("h2");
+    h2.id = `${id}-title`;
+    h2.textContent = cardTitle;
+    const count = document.createElement("span");
+    count.className = "count";
+    count.id = `${id}-count`;
+    count.textContent = "0 of 0 done";
+    cardHead.append(h2, count);
+
+    if (id === "python") {
+      const viewSwitch = document.createElement("div");
+      viewSwitch.className = "view-switch";
+      viewSwitch.setAttribute("role", "tablist");
+      viewSwitch.setAttribute("aria-label", "Python visualisation");
+      viewSwitch.innerHTML =
+        '<button class="view-switch-btn is-active" type="button" role="tab" aria-selected="true" data-pymode="roadmap">Roadmap</button><button class="view-switch-btn" type="button" role="tab" aria-selected="false" data-pymode="mindmap">Mind Map</button>';
+      card.append(cardHead, viewSwitch);
+    } else {
+      card.append(cardHead);
+    }
+
+    const progress = document.createElement("div");
+    progress.className = "progress";
+    progress.id = `${id}-progress`;
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", `${label} progress`);
+    progress.setAttribute("aria-valuemin", "0");
+    progress.setAttribute("aria-valuemax", "100");
+    progress.setAttribute("aria-valuenow", "0");
+    const fill = document.createElement("div");
+    fill.className = "progress-fill";
+    fill.id = `${id}-fill`;
+    progress.append(fill);
+
+    const upNext = document.createElement("p");
+    upNext.className = "up-next";
+    upNext.id = `${id}-next`;
+    upNext.textContent = "Up next: coming soon";
+
+    const topicsList = document.createElement("div");
+    topicsList.className = "topics";
+    topicsList.id = `${id}-topics`;
+
+    card.append(progress, upNext, topicsList);
+    if (id === "python") {
+      const mindmap = document.createElement("div");
+      mindmap.className = "mindmap";
+      mindmap.id = "python-mindmap";
+      mindmap.hidden = true;
+      card.append(mindmap);
+    }
+
+    section.append(headingWrap, card);
+    main.append(section);
+  });
+}
+
+buildSubjectUI();
+
 /* ---------- Application shell (stage 1) ---------- */
 const titles = {
   onboarding: "Let's get started",
   dashboard: "Dashboard",
-  python: "Python Roadmap",
-  cpp: "C++ Roadmap",
-  network: "Networking Roadmap",
-  automation: "Network Automation",
+  ...Object.fromEntries(
+    roadmaps.map((roadmap) => {
+      const label = roadmapLabels[roadmap.id] || roadmap.id;
+      return [
+        roadmap.id,
+        roadmap.id === "network"
+          ? "Networking Roadmap"
+          : roadmap.id === "automation"
+            ? "Network Automation"
+            : `${label} Roadmap`,
+      ];
+    })
+  ),
 };
 
 const views = [...document.querySelectorAll(".view")];
@@ -801,7 +716,6 @@ function addTrackToPath(id) {
     saveSelectedTracks();
   }
   dashboardBuilt = false;
-  dashSubjects.clear();
   refreshDashboardSubjects();
   applyTrackToUI();
   renderDashboard();
@@ -836,8 +750,8 @@ function setView(name) {
     } catch {}
   }
   setMenu(false);
+  setPanel(false);
   syncMindMapVisibility(active);
-  if (active === "dashboard") requestAnimationFrame(updateAllDashboardRails);
 }
 
 function setMenu(open) {
@@ -899,10 +813,7 @@ if (!location.hash) {
 buildOnboarding();
 applyTrackToUI();
 renderDashboard();
-renderRoadmap("python");
-renderRoadmap("cpp");
-renderRoadmap("network");
-renderRoadmap("automation");
+roadmaps.forEach((roadmap) => renderRoadmap(roadmap.id));
 
 // Wire the Roadmap / Mind Map visualisation toggle (Python only).
 document.querySelectorAll(".view-switch-btn[data-pymode]").forEach((btn) => {
@@ -910,11 +821,7 @@ document.querySelectorAll(".view-switch-btn[data-pymode]").forEach((btn) => {
 });
 applyPythonViewUI();
 
-if ("ResizeObserver" in window) {
-  new ResizeObserver(() => updateAllDashboardRails()).observe(
-    document.getElementById("dash-subjects")
-  );
-}
+
 
 setView(location.hash.slice(1));
 loadState();

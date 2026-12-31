@@ -29,7 +29,7 @@
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=10" />
+    <link rel="stylesheet" href="/styles.css?v=11" />
   </head>
   <body>
     <div class="app-shell">
@@ -54,37 +54,6 @@
             <span class="nav-label">Dashboard</span>
           </button>
 
-          <button class="nav-item" type="button" data-view="python" aria-label="Python Roadmap">
-            <svg class="nav-icon nav-icon-language" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M11.914 0C5.421 0 5.629 2.815 5.629 2.815l.007 1.918h6.46v.99H3.017S0 5.415 0 11.856c0 6.44 2.634 6.209 2.634 6.209h1.572v-2.986s-.084-2.634 2.593-2.634h4.47s2.503.04 2.503-2.416V2.869S13.802 0 11.914 0zM8.356 1.352a.811.811 0 1 1 0 1.623.811.811 0 0 1 0-1.623zm7.825 4.247v2.986s.084 2.634-2.593 2.634h-4.47s-2.503-.04-2.503 2.416v6.161s-.152 3.823 3.433 3.823c0 0 4.442.09 4.442-3.823v-2.986h-4.44v-1.062h6.46s2.634.298 2.634-6.143c0 0 .084-2.634-2.634-2.634l-1.572 0z" />
-            </svg>
-            <span class="nav-label">Python Roadmap</span>
-          </button>
-
-          <button class="nav-item" type="button" data-view="cpp" aria-label="C++ Roadmap">
-            <svg class="nav-icon nav-icon-language" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 1.8 20.8 6.9v10.2L12 22.2 3.2 17.1V6.9L12 1.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-              <text x="12" y="15" text-anchor="middle" font-size="9.5" font-weight="700" fill="currentColor" font-family="system-ui, sans-serif">C++</text>
-            </svg>
-            <span class="nav-label">C++ Roadmap</span>
-          </button>
-
-          <button class="nav-item" type="button" data-view="network" aria-label="Networking Roadmap">
-            <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <circle cx="3" cy="8" r="1.5" />
-              <circle cx="13" cy="3" r="1.5" />
-              <circle cx="13" cy="13" r="1.5" />
-              <path d="M4.5 8h7M12 4.3 4.6 7.2M12 11.7 4.6 8.8" />
-            </svg>
-            <span class="nav-label">Networking Roadmap</span>
-          </button>
-
-          <button class="nav-item" type="button" data-view="automation" aria-label="Automation Roadmap">
-            <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 3 2 8l3 5M11 3l3 5-3 5M9 3 7 13" />
-            </svg>
-            <span class="nav-label">Network Automation</span>
-          </button>
         </nav>
 
         <div class="sidebar-footer">
@@ -149,130 +118,9 @@
                 </header>
 
                 <div class="track-cards" id="dashboard-cards"></div>
-                <div id="dash-subjects"></div>
               </div>
             </section>
 
-            <section class="view" id="view-python" data-view="python" hidden>
-              <div class="page-heading">
-                <h1>Python Roadmap</h1>
-                <p>Your Python learning path.</p>
-              </div>
-              <section class="card" data-roadmap="python" aria-labelledby="python-title">
-                <div class="card-head">
-                  <h2 id="python-title">Python</h2>
-                  <span class="count" id="python-count">0 of 0 done</span>
-                </div>
-                <div class="view-switch" role="tablist" aria-label="Python visualisation">
-                  <button
-                    class="view-switch-btn is-active"
-                    type="button"
-                    role="tab"
-                    aria-selected="true"
-                    data-pymode="roadmap"
-                  >Roadmap</button>
-                  <button
-                    class="view-switch-btn"
-                    type="button"
-                    role="tab"
-                    aria-selected="false"
-                    data-pymode="mindmap"
-                  >Mind Map</button>
-                </div>
-                <div
-                  class="progress"
-                  id="python-progress"
-                  role="progressbar"
-                  aria-label="Python progress"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="0"
-                >
-                  <div class="progress-fill" id="python-fill"></div>
-                </div>
-                <p class="up-next" id="python-next">Up next: coming soon</p>
-                <div class="topics" id="python-topics"></div>
-                <div class="mindmap" id="python-mindmap" hidden></div>
-              </section>
-            </section>
-
-            <section class="view" id="view-cpp" data-view="cpp" hidden>
-              <div class="page-heading">
-                <h1>C++ Roadmap</h1>
-                <p>Your C++ learning path from basics to advanced systems programming.</p>
-              </div>
-              <section class="card" data-roadmap="cpp" aria-labelledby="cpp-title">
-                <div class="card-head">
-                  <h2 id="cpp-title">C++</h2>
-                  <span class="count" id="cpp-count">0 of 0 done</span>
-                </div>
-                <div
-                  class="progress"
-                  id="cpp-progress"
-                  role="progressbar"
-                  aria-label="C++ progress"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="0"
-                >
-                  <div class="progress-fill" id="cpp-fill"></div>
-                </div>
-                <p class="up-next" id="cpp-next">Up next: coming soon</p>
-                <div class="topics" id="cpp-topics"></div>
-              </section>
-            </section>
-
-            <section class="view" id="view-network" data-view="network" hidden>
-              <div class="page-heading">
-                <h1>Networking Roadmap</h1>
-                <p>Network and security basics.</p>
-              </div>
-              <section class="card" data-roadmap="network" aria-labelledby="network-title">
-                <div class="card-head">
-                  <h2 id="network-title">Networking + security basics</h2>
-                  <span class="count" id="network-count">0 of 0 done</span>
-                </div>
-                <div
-                  class="progress"
-                  id="network-progress"
-                  role="progressbar"
-                  aria-label="Networking and security progress"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="0"
-                >
-                  <div class="progress-fill" id="network-fill"></div>
-                </div>
-                <p class="up-next" id="network-next">Up next: coming soon</p>
-                <ol class="topics" id="network-topics"></ol>
-              </section>
-            </section>
-
-            <section class="view" id="view-automation" data-view="automation" hidden>
-              <div class="page-heading">
-                <h1>Network Automation</h1>
-                <p>Use Python for small network tasks (lab only).</p>
-              </div>
-              <section class="card" data-roadmap="automation" aria-labelledby="automation-title">
-                <div class="card-head">
-                  <h2 id="automation-title">Network automation with Python</h2>
-                  <span class="count" id="automation-count">0 of 0 done</span>
-                </div>
-                <div
-                  class="progress"
-                  id="automation-progress"
-                  role="progressbar"
-                  aria-label="Network automation progress"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="0"
-                >
-                  <div class="progress-fill" id="automation-fill"></div>
-                </div>
-                <p class="up-next" id="automation-next">Up next: coming soon</p>
-                <ol class="topics" id="automation-topics"></ol>
-              </section>
-            </section>
           </main>
 
           <aside class="context-panel" id="context-panel" aria-label="Topic details" data-open="false">
@@ -286,6 +134,7 @@
                 </button>
               </div>
               <p class="panel-meta" id="panel-meta">Select a topic in a roadmap to see its details here.</p>
+              <p class="panel-desc" id="panel-desc" hidden></p>
               <div class="panel-status" id="panel-status">Not started</div>
               <button class="primary-btn" id="panel-toggle-status" type="button">Mark complete</button>
             </div>
@@ -296,6 +145,6 @@
 
     <div class="notice" id="notice" role="status" hidden></div>
 
-    <script type="module" src="/app.js?v=9"></script>
+    <script type="module" src="/app.js?v=10"></script>
   </body>
 </html>
