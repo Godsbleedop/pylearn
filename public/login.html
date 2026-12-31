@@ -253,6 +253,33 @@
         font-size: 13px;
       }
 
+
+      /* Circular theme reveal starting from the theme button. */
+      ::view-transition-old(root) {
+        z-index: 1;
+        animation: none;
+      }
+
+      ::view-transition-new(root) {
+        z-index: 2;
+        animation: login-theme-reveal 480ms var(--ease-out) both;
+      }
+
+      @keyframes login-theme-reveal {
+        from {
+          clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+        }
+        to {
+          clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%));
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+          animation: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -350,7 +377,59 @@
       let metroAnimation = null;
       let metroPlayTimer = null;
 
-      function loadMetroAnimation(theme) {
+      const METRO_COLOR_PAIRS = [
+        { light: [246, 245, 241], dark: [26, 26, 25] },
+        { light: [255, 255, 255], dark: [20, 20, 19] },
+        { light: [24, 24, 23], dark: [240, 239, 233] },
+        { light: [111, 109, 102], dark: [154, 152, 144] },
+        { light: [63, 61, 56], dark: [200, 197, 188] },
+        { light: [138, 135, 126], dark: [142, 140, 133] },
+      ];
+
+      function parseRgb(value) {
+        if (!value) return null;
+        const match = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(value);
+        if (!match) return null;
+        return [Math.round(Number(match[1])), Math.round(Number(match[2])), Math.round(Number(match[3]))];
+      }
+
+      function nearestMetroColor(rgb) {
+        let best = null;
+        let bestDistance = Infinity;
+        METRO_COLOR_PAIRS.forEach((pair) => {
+          ["light", "dark"].forEach((mode) => {
+            const target = pair[mode];
+            const distance = Math.hypot(
+              rgb[0] - target[0],
+              rgb[1] - target[1],
+              rgb[2] - target[2]
+            );
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              best = { pair, mode };
+            }
+          });
+        });
+        return { ...best, distance: bestDistance };
+      }
+
+      function recolorMetroAnimation(theme) {
+        const container = document.getElementById("login-animation");
+        if (!container) return;
+        container.querySelectorAll("[fill], [stroke]").forEach((element) => {
+          ["fill", "stroke"].forEach((attr) => {
+            const value = element.getAttribute(attr);
+            const rgb = parseRgb(value);
+            if (!rgb) return;
+            const nearest = nearestMetroColor(rgb);
+            if (!nearest || !nearest.pair || nearest.distance > 24) return;
+            const target = nearest.pair[theme === "dark" ? "dark" : "light"];
+            element.style[attr] = `rgb(${target[0]}, ${target[1]}, ${target[2]})`;
+          });
+        });
+      }
+
+      function loadMetroAnimation() {
         if (!window.lottie) return;
         clearTimeout(metroPlayTimer);
         if (metroAnimation) {
@@ -362,22 +441,28 @@
         metroAnimation = window.lottie.loadAnimation({
           container,
           renderer: "svg",
-          loop: true,
-          autoplay: false,
-          path:
-            theme === "dark"
-              ? "/namma-metro-dark.json?v=1"
-              : "/namma-metro.json?v=3",
+          loop: false,
+          autoplay: true,
+          path: "/namma-metro.json?v=3",
           rendererSettings: {
             preserveAspectRatio: "xMidYMid slice",
           },
         });
         metroAnimation.addEventListener("DOMLoaded", () => {
-          metroPlayTimer = setTimeout(() => metroAnimation.play(), 2500);
+          recolorMetroAnimation(
+            document.documentElement.dataset.theme === "dark" ? "dark" : "light"
+          );
+          metroAnimation.play();
+        });
+        metroAnimation.addEventListener("complete", () => {
+          clearTimeout(metroPlayTimer);
+          metroPlayTimer = setTimeout(() => {
+            if (metroAnimation) metroAnimation.goToAndPlay(0, true);
+          }, 3000);
         });
       }
 
-      function applyLoginTheme(theme, reloadAnimation = true) {
+      function applyLoginTheme(theme, animate = true) {
         const next = theme === "dark" ? "dark" : "light";
         const commit = () => {
           document.documentElement.dataset.theme = next;
@@ -389,15 +474,33 @@
           try {
             localStorage.setItem("pylearn.theme", next);
           } catch {}
-          if (reloadAnimation) loadMetroAnimation(next);
+          recolorMetroAnimation(next);
         };
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (
+          animate &&
           !reduce &&
           document.startViewTransition &&
           document.documentElement.dataset.theme !== next
         ) {
-          document.startViewTransition(commit);
+          const rect = themeButton.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          const radius = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+          );
+          document.documentElement.style.setProperty("--vt-x", `${x}px`);
+          document.documentElement.style.setProperty("--vt-y", `${y}px`);
+          document.documentElement.style.setProperty("--vt-r", `${radius}px`);
+          let committed = false;
+          const runCommit = () => {
+            if (committed) return;
+            committed = true;
+            commit();
+          };
+          document.startViewTransition(runCommit);
+          setTimeout(runCommit, 120);
         } else {
           commit();
         }
@@ -405,7 +508,7 @@
 
       const initialTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
       applyLoginTheme(initialTheme, false);
-      loadMetroAnimation(initialTheme);
+      loadMetroAnimation();
       themeButton.addEventListener("click", () => {
         applyLoginTheme(
           document.documentElement.dataset.theme === "dark" ? "light" : "dark"

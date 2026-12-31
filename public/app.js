@@ -1061,7 +1061,14 @@ function applyTheme(theme) {
     document.startViewTransition &&
     document.documentElement.dataset.theme !== next
   ) {
-    document.startViewTransition(commit);
+    let committed = false;
+    const runCommit = () => {
+      if (committed) return;
+      committed = true;
+      commit();
+    };
+    document.startViewTransition(runCommit);
+    setTimeout(runCommit, 120);
   } else {
     commit();
   }
