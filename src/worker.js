@@ -11,9 +11,6 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/state") {
-      if (!hasAccess(request, env)) {
-        return secure(Response.json({ error: "Invalid access code" }, { status: 401 }), true);
-      }
       if (request.method === "GET") return secure(await getState(env), true);
       if (request.method === "PUT") return secure(await saveState(env, request), true);
       return secure(new Response("Method not allowed", { status: 405 }), true);
@@ -35,10 +32,6 @@ function secure(response, noStore) {
     statusText: response.statusText,
     headers,
   });
-}
-
-function hasAccess(request, env) {
-  return request.headers.get("X-Access-Code") === env.ACCESS_CODE;
 }
 
 async function getState(env) {

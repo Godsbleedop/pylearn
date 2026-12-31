@@ -14,17 +14,27 @@ const allTopics = roadmaps.flatMap((roadmap) =>
   getTopics(roadmap).map((topic) => ({ ...topic, roadmap: roadmap.id }))
 );
 
-const TRACK_KEY = "learnmap.selectedTrack";
+const TRACKS_KEY = "learnmap.tracks";
+const LEGACY_TRACK_KEY = "learnmap.selectedTrack";
 const validTrackIds = roadmaps.map((roadmap) => roadmap.id);
-function readActiveTrack() {
+function readSelectedTracks() {
   try {
-    const value = localStorage.getItem(TRACK_KEY);
-    return validTrackIds.includes(value) ? value : null;
+    let stored = JSON.parse(localStorage.getItem(TRACKS_KEY) || "[]");
+    if (!Array.isArray(stored)) stored = [];
+    const legacy = localStorage.getItem(LEGACY_TRACK_KEY);
+    if (!stored.length && validTrackIds.includes(legacy)) stored = [legacy];
+    return [...new Set(stored.filter((id) => validTrackIds.includes(id)))];
   } catch {
-    return null;
+    return [];
   }
 }
-let activeTrack = readActiveTrack();
+let selectedTracks = readSelectedTracks();
+function saveSelectedTracks() {
+  try {
+    localStorage.setItem(TRACKS_KEY, JSON.stringify(selectedTracks));
+    localStorage.removeItem(LEGACY_TRACK_KEY);
+  } catch {}
+}
 
 // TODO (tasks 2 and 5): replace this with state loaded from /api/state.
 const checked = {};
@@ -54,89 +64,34 @@ export function clearNotice() {
   notice.textContent = "";
 }
 
-/* ---------- Access code (task 2) ---------- */
-const ACCESS_KEY = "pylearn.accessCode";
-const passcodeModal = document.getElementById("passcode-modal");
-const passcodeForm = document.getElementById("passcode-form");
-const passcodeInput = document.getElementById("passcode-input");
-const passcodeCancel = document.getElementById("passcode-cancel");
-let passcodeResolver = null;
-let passcodePromise = null;
-
-function requestPasscode() {
-  if (passcodePromise) return passcodePromise;
-  passcodePromise = new Promise((resolve) => {
-    passcodeResolver = resolve;
-    passcodeModal.hidden = false;
-    passcodeInput.value = "";
-    passcodeInput.focus();
-  });
-  return passcodePromise;
-}
-
-function finishPasscode(code) {
-  if (!passcodeResolver) return;
-  if (code) localStorage.setItem(ACCESS_KEY, code);
-  passcodeModal.hidden = true;
-  passcodeResolver(code);
-  passcodeResolver = null;
-  passcodePromise = null;
-}
-
-passcodeForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  finishPasscode(passcodeInput.value.trim());
-});
-passcodeCancel.addEventListener("click", () => finishPasscode(null));
-
 async function loadState() {
-  let code = localStorage.getItem(ACCESS_KEY);
-  if (!code) {
-    code = await requestPasscode();
-    if (!code) {
-      showNotice("Access code required to load progress.");
+  try {
+    const response = await fetch("/api/state");
+    if (!response.ok) {
+      showNotice("Could not load progress.");
       return;
     }
-  }
-
-  const response = await fetch("/api/state", {
-    headers: { "X-Access-Code": code },
-  });
-
-  if (response.status === 401) {
-    localStorage.removeItem(ACCESS_KEY);
-    const retryCode = await requestPasscode();
-    if (!retryCode) {
-      showNotice("Access code required to load progress.");
-      return;
-    }
-    return loadState();
-  }
-
-  if (!response.ok) {
+    const data = await response.json();
+    Object.assign(checked, data.checked ?? {});
+    topicNodes.forEach((node, id) =>
+      node.setAttribute("aria-pressed", String(Boolean(checked[id])))
+    );
+    roadmaps.forEach((roadmap) => {
+      updateRoadmap(roadmap.id);
+      if (roadmap.tree) updateTreeProgress(roadmap.id);
+    });
+    mindMapController?.refreshCompletion();
+    renderDashboard();
+    clearNotice();
+  } catch {
     showNotice("Could not load progress.");
-    return;
   }
-
-  const data = await response.json();
-  Object.assign(checked, data.checked ?? {});
-  topicNodes.forEach((node, id) =>
-    node.setAttribute("aria-pressed", String(Boolean(checked[id])))
-  );
-  roadmaps.forEach((roadmap) => {
-    updateRoadmap(roadmap.id);
-    if (roadmap.tree) updateTreeProgress(roadmap.id);
-  });
-  mindMapController?.refreshCompletion();
-  renderDashboard();
-  clearNotice();
 }
-
 /* ---------- Dashboard (stage 2) ---------- */
 let dashboardSubjects = [];
 function refreshDashboardSubjects() {
   dashboardSubjects = roadmaps
-    .filter((roadmap) => activeTrack && roadmap.id === activeTrack)
+    .filter((roadmap) => selectedTracks.includes(roadmap.id))
     .map((roadmap) => ({
       id: roadmap.id,
       label: roadmapLabels[roadmap.id] || roadmap.id,
@@ -320,7 +275,12 @@ function updateDashboardRail(state) {
   state.railEl.style.height = `${Math.max(bottom - top, 0)}px`;
 
   const currentIndex = state.topics.findIndex((topic) => !checked[topic.id]);
-  const targetIndex = currentIndex === -1 ? rows.length - 1 : currentIndex;
+  const lastDoneIndex = state.topics.reduce(
+    (last, topic, index) => (checked[topic.id] ? index : last),
+    -1
+  );
+  const progressIndex = currentIndex === -1 ? rows.length - 1 : currentIndex;
+  const targetIndex = Math.max(progressIndex, lastDoneIndex);
   const fillHeight = Math.max(0, center(rows[targetIndex]) - top);
   state.fillEl.style.height = `${fillHeight}px`;
 }
@@ -407,28 +367,12 @@ function refreshPanelStatus() {
 }
 
 async function saveState() {
-  const code = localStorage.getItem(ACCESS_KEY);
-  if (!code) {
-    showNotice("Not saved — enter your access code.");
-    await requestPasscode();
-    return saveState();
-  }
-
   try {
     const response = await fetch("/api/state", {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Access-Code": code,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ checked }),
     });
-
-    if (response.status === 401) {
-      localStorage.removeItem(ACCESS_KEY);
-      showNotice("Not saved — access code was wrong.");
-      return;
-    }
     if (!response.ok) {
       showNotice("Not saved — retry.");
       return;
@@ -757,35 +701,45 @@ function buildOnboarding() {
     text.append(name, meta);
 
     button.append(line, text);
-    button.addEventListener("click", () => selectTrack(roadmap.id));
+    button.addEventListener("click", () => addTrackToPath(roadmap.id));
     root.append(button);
   });
 }
 
 function applyTrackToUI() {
-  const allowed = activeTrack ? new Set(["dashboard", activeTrack]) : new Set();
+  const allowed = new Set(["dashboard", ...selectedTracks]);
   navItems.forEach((item) => {
     item.hidden = !allowed.has(item.dataset.view);
   });
-  changeTrackButton.hidden = !activeTrack;
+  changeTrackButton.hidden = selectedTracks.length === 0;
   document.querySelectorAll(".track-pick").forEach((btn) => {
-    const current = btn.dataset.track === activeTrack;
-    btn.classList.toggle("is-current", current);
-    btn.setAttribute("aria-pressed", String(current));
+    const added = selectedTracks.includes(btn.dataset.track);
+    btn.classList.toggle("is-added", added);
+    btn.classList.toggle("is-current", added);
+    btn.setAttribute("aria-pressed", String(added));
     const meta = btn.querySelector(".track-pick-meta");
     if (meta) {
       if (!btn.dataset.baseMeta) btn.dataset.baseMeta = meta.textContent;
-      meta.textContent = current ? `${btn.dataset.baseMeta} · current` : btn.dataset.baseMeta;
+      meta.textContent = added ? `${btn.dataset.baseMeta} · added` : btn.dataset.baseMeta;
     }
   });
+  const onboardingTitle = document.getElementById("onboarding-title");
+  const onboardingSub = document.getElementById("onboarding-sub");
+  if (onboardingTitle && onboardingSub) {
+    const firstTime = selectedTracks.length === 0;
+    onboardingTitle.textContent = firstTime ? "Let's get started" : "Add a station to your path";
+    onboardingSub.textContent = firstTime
+      ? "Pick the first line you want to focus on. More can be added later."
+      : "Add another line to your path. Everything you add stays in the sidebar.";
+  }
 }
 
-function selectTrack(id) {
+function addTrackToPath(id) {
   if (!validTrackIds.includes(id)) return;
-  activeTrack = id;
-  try {
-    localStorage.setItem(TRACK_KEY, id);
-  } catch {}
+  if (!selectedTracks.includes(id)) {
+    selectedTracks = [...selectedTracks, id];
+    saveSelectedTracks();
+  }
   dashboardBuilt = false;
   dashSubjects.clear();
   refreshDashboardSubjects();
@@ -801,9 +755,9 @@ function selectTrack(id) {
 
 function setView(name) {
   let active;
-  if (!activeTrack) {
+  if (selectedTracks.length === 0) {
     active = "onboarding";
-  } else if (name === "onboarding" || name === "dashboard" || name === activeTrack) {
+  } else if (name === "onboarding" || name === "dashboard" || selectedTracks.includes(name)) {
     active = name;
   } else {
     active = "dashboard";
@@ -831,6 +785,7 @@ function setMenu(open) {
   sidebar.dataset.open = String(open);
   scrim.dataset.open = String(open);
   menuToggle.setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("menu-open", open);
 }
 
 function setPanel(open) {
@@ -869,10 +824,6 @@ window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
 mobileQuery.addEventListener("change", () => setMenu(false));
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (!passcodeModal.hidden) {
-    finishPasscode(null);
-    return;
-  }
   setMenu(false);
   if (panel.dataset.open === "true") setPanel(false);
 });
@@ -881,7 +832,7 @@ if (!location.hash) {
   let initial = "dashboard";
   try {
     const last = localStorage.getItem("learnmap.lastView");
-    if (activeTrack && (last === "dashboard" || last === activeTrack)) initial = last;
+    if (last === "dashboard" || selectedTracks.includes(last)) initial = last;
   } catch {}
   history.replaceState(null, "", `#${initial}`);
 }

@@ -393,10 +393,15 @@ button {
 /* ---------- Contextual panel ---------- */
 /* Opens from the right and closes back to the right — same path both ways. */
 .context-panel {
+  position: sticky;
+  top: 56px;
+  align-self: flex-start;
   display: flex;
   flex: 0 0 0;
   width: 0;
   min-width: 0;
+  height: calc(100vh - 56px);
+  max-height: calc(100vh - 56px);
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
@@ -423,6 +428,9 @@ button {
   flex-direction: column;
   gap: var(--space-4);
   width: 320px;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-5) var(--space-4);
 }
 
@@ -871,8 +879,16 @@ button {
     top: 0;
     width: 240px;
     flex-basis: 240px;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     transform: translateX(-100%);
     transition: transform var(--transition);
+  }
+
+  body.menu-open {
+    overflow: hidden;
   }
 
   .sidebar[data-open="true"] {
@@ -906,6 +922,8 @@ button {
     bottom: 0;
     z-index: 18;
     width: min(340px, 90vw);
+    max-height: none;
+    height: auto;
     flex-basis: auto;
     transform: translateX(100%);
     transition:

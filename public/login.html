@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=8" />
+    <link rel="stylesheet" href="/styles.css?v=9" />
     <style>
       .login-page {
         position: relative;
@@ -576,6 +576,7 @@
             localStorage.setItem(USER_KEY, username);
             localStorage.setItem(LOGIN_KEY, "true");
             localStorage.removeItem(TRACK_KEY);
+            localStorage.removeItem("learnmap.tracks");
             localStorage.removeItem("learnmap.lastView");
             writeLock({ count: 0, until: 0 });
             location.href = "/#dashboard";
