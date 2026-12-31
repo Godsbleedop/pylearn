@@ -3180,6 +3180,7 @@ button {
 }
 
 .with-tooltip::after {
+  display: none;
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -3197,40 +3198,22 @@ button {
   white-space: nowrap;
   content: attr(data-tooltip);
   pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, 2px);
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease,
-    visibility 120ms;
+  transform: translate(-50%, 0);
 }
 
 .with-tooltip:hover::after,
 .with-tooltip:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
+  display: block;
 }
 
 .weekly-day:first-child::after {
   left: 0;
-  transform: translate(0, 2px);
-}
-
-.weekly-day:first-child:hover::after,
-.weekly-day:first-child:focus-visible::after {
   transform: translate(0, 0);
 }
 
 .weekly-day:last-child::after {
   right: 0;
   left: auto;
-  transform: translate(0, 2px);
-}
-
-.weekly-day:last-child:hover::after,
-.weekly-day:last-child:focus-visible::after {
   transform: translate(0, 0);
 }
 
@@ -3339,5 +3322,62 @@ button {
   .network-lines.is-view-entering,
   .compact-track-list.is-view-entering {
     animation: none;
+  }
+}
+
+
+/* ---------- Responsive overflow and touch-target safeguards ---------- */
+html,
+body {
+  overflow-x: clip;
+}
+
+.dash-head {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .nav-item {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .view-switch-btn {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+
+  .departure-continue {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .dash-stat-label {
+    white-space: normal;
+  }
+
+  .dash-head {
+    align-items: flex-start;
+  }
+
+  .dash-head .view-switch {
+    flex: none;
+  }
+
+  .network-line-graphic {
+    overflow-x: auto;
+    overflow-y: visible;
+    padding: 2px 6px;
+    margin: 0 -6px;
+  }
+
+  .network-route {
+    min-width: 280px;
   }
 }
