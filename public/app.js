@@ -33,8 +33,33 @@ function saveSelectedTracks() {
   } catch {}
 }
 
-// TODO (tasks 2 and 5): replace this with state loaded from /api/state.
+// Progress state loaded from /api/state.
 const checked = {};
+
+const ACTIVITY_KEY = "learnmap.activity";
+function loadActivityLog() {
+  try {
+    const value = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+let activityLog = loadActivityLog();
+function recordActivity(id, done) {
+  const topic = allTopics.find((item) => item.id === id);
+  activityLog.push({
+    t: Date.now(),
+    id,
+    label: topic?.label || id,
+    roadmap: topic?.roadmap || "",
+    done,
+  });
+  if (activityLog.length > 1000) activityLog = activityLog.slice(-1000);
+  try {
+    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activityLog));
+  } catch {}
+}
 
 /* ---------- Python visualisation mode (roadmap / mind map) ---------- */
 const PYVIEW_KEY = "pylearn.pythonView";
@@ -97,81 +122,281 @@ function refreshDashboardSubjects() {
 }
 refreshDashboardSubjects();
 let dashboardBuilt = false;
-const dashCards = new Map();
+const dashLines = new Map();
+const dashDepartures = new Map();
+const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
+
+function openSubject(id, element) {
+  if (element) {
+    activateCard(element, "is-opening", () => {
+      location.hash = id;
+    });
+  } else {
+    location.hash = id;
+  }
+}
 
 function buildDashboard() {
-  const cardsRoot = document.getElementById("dashboard-cards");
-  cardsRoot.replaceChildren();
-  dashCards.clear();
+  const linesRoot = document.getElementById("dash-network-lines");
+  const nextRoot = document.getElementById("dash-next-list");
+  linesRoot.replaceChildren();
+  nextRoot.replaceChildren();
+  dashLines.clear();
+  dashDepartures.clear();
 
   dashboardSubjects.forEach((subject) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "track-card";
-    card.dataset.subject = subject.id;
-    card.setAttribute("aria-label", `Open ${subject.label} roadmap`);
+    const line = document.createElement("button");
+    line.type = "button";
+    line.className = "network-line";
+    line.dataset.subject = subject.id;
+    line.setAttribute("aria-label", `Open ${subject.label} roadmap`);
 
-    const cardHead = document.createElement("span");
-    cardHead.className = "track-card-head";
-    const cardName = document.createElement("span");
-    cardName.className = "track-card-name";
-    cardName.textContent = subject.label;
-    const cardPercent = document.createElement("span");
-    cardPercent.className = "track-card-percent";
-    cardPercent.textContent = "0%";
-    cardHead.append(cardName, cardPercent);
+    const info = document.createElement("span");
+    info.className = "network-line-info";
+    const name = document.createElement("span");
+    name.className = "network-line-name";
+    name.textContent = subject.label;
+    const meta = document.createElement("span");
+    meta.className = "network-line-meta";
+    meta.textContent = `0 of ${subject.topics.length} stations`;
+    const next = document.createElement("span");
+    next.className = "network-line-next";
+    next.textContent = "—";
+    info.append(name, meta, next);
 
-    const cardBar = document.createElement("span");
-    cardBar.className = "track-card-bar";
-    const cardFill = document.createElement("span");
-    cardFill.className = "track-card-fill";
-    cardFill.style.width = "0%";
-    cardBar.append(cardFill);
+    const graphic = document.createElement("span");
+    graphic.className = "network-line-graphic";
+    graphic.setAttribute("aria-hidden", "true");
+    const base = document.createElement("span");
+    base.className = "network-base";
+    const progress = document.createElement("span");
+    progress.className = "network-progress";
+    const stations = document.createElement("span");
+    stations.className = "network-stations";
+    const ticks = [];
+    subject.topics.forEach((topic, index) => {
+      const tick = document.createElement("span");
+      tick.className = "network-station";
+      tick.style.left =
+        subject.topics.length > 1
+          ? `${(index / (subject.topics.length - 1)) * 100}%`
+          : "50%";
+      stations.append(tick);
+      ticks.push(tick);
+    });
+    const marker = document.createElement("span");
+    marker.className = "network-marker";
+    graphic.append(base, progress, stations, marker);
 
-    const cardMeta = document.createElement("span");
-    cardMeta.className = "track-card-meta";
-    cardMeta.textContent = `0 of ${subject.topics.length} stations`;
+    line.append(info, graphic);
+    line.addEventListener("click", () => openSubject(subject.id, line));
+    linesRoot.append(line);
+    dashLines.set(subject.id, {
+      line,
+      meta,
+      next,
+      progress,
+      marker,
+      ticks,
+    });
 
-    const cardNext = document.createElement("span");
-    cardNext.className = "track-card-next";
-    const cardNextLabel = document.createElement("span");
-    cardNextLabel.className = "track-card-next-label";
-    cardNextLabel.textContent = "Next station";
-    const cardNextTopic = document.createElement("strong");
-    cardNextTopic.className = "track-card-next-topic";
-    cardNextTopic.textContent = "—";
-    cardNext.append(cardNextLabel, cardNextTopic);
-    card.addEventListener("click", () =>
-      activateCard(card, "is-opening", () => {
-        location.hash = subject.id;
-      })
-    );
-
-    card.append(cardHead, cardBar, cardMeta, cardNext);
-    cardsRoot.append(card);
-    dashCards.set(subject.id, { card, cardPercent, cardFill, cardMeta, cardNextTopic });
+    const departure = document.createElement("button");
+    departure.type = "button";
+    departure.className = "departure";
+    departure.dataset.subject = subject.id;
+    departure.setAttribute("aria-label", `Continue ${subject.label}`);
+    const departureLine = document.createElement("span");
+    departureLine.className = "departure-line";
+    departureLine.setAttribute("aria-hidden", "true");
+    const departureText = document.createElement("span");
+    departureText.className = "departure-text";
+    const departureTrack = document.createElement("span");
+    departureTrack.className = "departure-track";
+    departureTrack.textContent = subject.label;
+    const departureStation = document.createElement("span");
+    departureStation.className = "departure-station";
+    departureStation.textContent = "—";
+    departureText.append(departureTrack, departureStation);
+    departure.append(departureLine, departureText);
+    departure.addEventListener("click", () => openSubject(subject.id, departure));
+    nextRoot.append(departure);
+    dashDepartures.set(subject.id, {
+      button: departure,
+      station: departureStation,
+    });
   });
 
   dashboardBuilt = true;
 }
 
+function formatActivityDate(timestamp) {
+  return new Date(timestamp).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function renderWeeklyActivity() {
+  const root = document.getElementById("dash-weekly-chart");
+  const meta = document.getElementById("dash-weekly-meta");
+  root.replaceChildren();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    const start = date.getTime();
+    const end = start + 24 * 60 * 60 * 1000;
+    const count = activityLog.filter(
+      (event) => event.done && event.t >= start && event.t < end
+    ).length;
+    days.push({ date, count });
+  }
+  const max = Math.max(1, ...days.map((day) => day.count));
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+  meta.textContent = total ? `${total} this week` : "No activity yet";
+
+  days.forEach((day) => {
+    const column = document.createElement("span");
+    column.className = "weekly-day";
+    const bar = document.createElement("span");
+    bar.className = "weekly-bar";
+    const fill = document.createElement("span");
+    fill.className = "weekly-bar-fill";
+    fill.style.height = day.count ? `${Math.max(10, (day.count / max) * 100)}%` : "0%";
+    bar.append(fill);
+    const label = document.createElement("span");
+    label.className = "weekly-day-label";
+    label.textContent = WEEKDAY_INITIALS[day.date.getDay()];
+    column.append(bar, label);
+    root.append(column);
+  });
+}
+
+function renderHistory() {
+  const root = document.getElementById("dash-history");
+  root.replaceChildren();
+  const doneEvents = activityLog.filter((event) => event.done);
+  if (!doneEvents.length) {
+    const empty = document.createElement("p");
+    empty.className = "history-empty";
+    empty.textContent = "History will appear as you tick stations on this device.";
+    root.append(empty);
+    return;
+  }
+  const monthCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const monthCount = doneEvents.filter((event) => event.t >= monthCutoff).length;
+  const last = doneEvents[doneEvents.length - 1];
+
+  const stats = document.createElement("div");
+  stats.className = "history-stats";
+  const addStat = (label, value) => {
+    const row = document.createElement("div");
+    row.className = "history-stat";
+    const name = document.createElement("span");
+    name.className = "history-stat-label";
+    name.textContent = label;
+    const val = document.createElement("strong");
+    val.className = "history-stat-value";
+    val.textContent = value;
+    row.append(name, val);
+    stats.append(row);
+  };
+  addStat("Last 30 days", `${monthCount}`);
+  addStat("All-time check-ins", `${doneEvents.length}`);
+  addStat("Last activity", formatActivityDate(last.t));
+  root.append(stats);
+
+  const recent = doneEvents.slice(-3).reverse();
+  const recentList = document.createElement("div");
+  recentList.className = "history-recent";
+  recent.forEach((event) => {
+    const row = document.createElement("div");
+    row.className = "history-event";
+    const name = document.createElement("span");
+    name.className = "history-event-name";
+    name.textContent = event.label || event.id;
+    const date = document.createElement("span");
+    date.className = "history-event-date";
+    date.textContent = formatActivityDate(event.t);
+    row.append(name, date);
+    recentList.append(row);
+  });
+  root.append(recentList);
+}
+
 function renderDashboard() {
   if (!dashboardBuilt) buildDashboard();
 
-  for (const subject of dashboardSubjects) {
-    const card = dashCards.get(subject.id);
-    if (!card) continue;
+  let totalAvailable = 0;
+  let totalCompleted = 0;
+  dashboardSubjects.forEach((subject) => {
     const done = subject.topics.filter((topic) => checked[topic.id]).length;
     const total = subject.topics.length;
+    totalCompleted += done;
+    totalAvailable += total;
     const percent = total ? Math.round((done / total) * 100) : 0;
-    const nextTopic = subject.topics.find((topic) => !checked[topic.id]);
+    const currentIndex = subject.topics.findIndex((topic) => !checked[topic.id]);
+    const nextTopic = currentIndex >= 0 ? subject.topics[currentIndex] : null;
+    const lastDoneIndex = subject.topics.reduce(
+      (last, topic, index) => (checked[topic.id] ? index : last),
+      -1
+    );
+    const progressIndex = currentIndex === -1 ? total - 1 : currentIndex;
+    const targetIndex = Math.max(progressIndex, lastDoneIndex);
+    const progressRatio =
+      total > 1
+        ? Math.max(0, Math.min(1, targetIndex / (total - 1)))
+        : done > 0
+          ? 1
+          : 0;
 
-    card.cardPercent.textContent = `${percent}%`;
-    card.cardFill.style.width = `${percent}%`;
-    card.cardMeta.textContent = `${done} of ${total} stations`;
-    card.cardNextTopic.textContent = nextTopic ? nextTopic.label : "All stations complete";
-    card.card.classList.toggle("is-complete", !nextTopic && total > 0);
-  }
+    const line = dashLines.get(subject.id);
+    if (line) {
+      line.meta.textContent = `${done} of ${total} stations`;
+      line.next.textContent = nextTopic
+        ? `Next: ${nextTopic.label}`
+        : "All stations complete";
+      line.line.classList.toggle("is-complete", !nextTopic && total > 0);
+      line.progress.style.width = `${progressRatio * 100}%`;
+      line.ticks.forEach((tick, index) => {
+        const topic = subject.topics[index];
+        tick.classList.toggle("is-done", Boolean(checked[topic.id]));
+        tick.classList.toggle("is-current", index === currentIndex);
+      });
+      if (currentIndex >= 0) {
+        line.marker.hidden = false;
+        line.marker.style.left =
+          total > 1 ? `${(currentIndex / (total - 1)) * 100}%` : "50%";
+      } else {
+        line.marker.hidden = true;
+      }
+    }
+
+    const departure = dashDepartures.get(subject.id);
+    if (departure) {
+      departure.station.textContent = nextTopic
+        ? nextTopic.label
+        : "All stations complete";
+      departure.button.disabled = !nextTopic;
+      departure.button.classList.toggle("is-complete", !nextTopic);
+    }
+  });
+
+  const overallPercent = totalAvailable
+    ? Math.round((totalCompleted / totalAvailable) * 100)
+    : 0;
+  document.getElementById("stat-percent").textContent = `${overallPercent}%`;
+  document.getElementById("stat-completed").textContent = `${totalCompleted}`;
+  document.getElementById("stat-available").textContent = `${totalAvailable}`;
+  document.getElementById("stat-tracks").textContent = `${dashboardSubjects.length}`;
+  document.getElementById("dash-network-meta").textContent = `${dashboardSubjects.length} selected ${
+    dashboardSubjects.length === 1 ? "line" : "lines"
+  }`;
+
+  renderWeeklyActivity();
+  renderHistory();
 }
 
 /* ---------- Interactive roadmap (stage 3) ---------- */
@@ -219,6 +444,7 @@ async function saveState() {
 function toggleTopic(id) {
   if (checked[id]) delete checked[id];
   else checked[id] = true;
+  recordActivity(id, Boolean(checked[id]));
 
   const node = topicNodes.get(id);
   node.setAttribute("aria-pressed", String(Boolean(checked[id])));

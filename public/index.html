@@ -29,7 +29,7 @@
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css?v=12" />
+    <link rel="stylesheet" href="/styles.css?v=13" />
   </head>
   <body>
     <div class="app-shell">
@@ -117,7 +117,58 @@
                   <h1 class="dash-title">Dashboard</h1>
                 </header>
 
-                <div class="track-cards" id="dashboard-cards"></div>
+                <section class="dash-overview" aria-label="Learning overview">
+                  <div class="dash-stat dash-stat-primary">
+                    <span class="dash-stat-label">Overall completion</span>
+                    <strong class="dash-stat-value" id="stat-percent">0%</strong>
+                  </div>
+                  <div class="dash-stat">
+                    <span class="dash-stat-label">Completed stations</span>
+                    <strong class="dash-stat-value" id="stat-completed">0</strong>
+                  </div>
+                  <div class="dash-stat">
+                    <span class="dash-stat-label">Available stations</span>
+                    <strong class="dash-stat-value" id="stat-available">0</strong>
+                  </div>
+                  <div class="dash-stat">
+                    <span class="dash-stat-label">Selected tracks</span>
+                    <strong class="dash-stat-value" id="stat-tracks">0</strong>
+                  </div>
+                </section>
+
+                <div class="dash-layout">
+                  <section class="dash-section dash-network" aria-labelledby="dash-network-title">
+                    <div class="dash-section-head">
+                      <h2 id="dash-network-title">Network</h2>
+                      <span class="dash-section-meta" id="dash-network-meta"></span>
+                    </div>
+                    <div class="network-lines" id="dash-network-lines"></div>
+                  </section>
+
+                  <div class="dash-side">
+                    <section class="dash-section dash-next" aria-labelledby="dash-next-title">
+                      <div class="dash-section-head">
+                        <h2 id="dash-next-title">Next departures</h2>
+                      </div>
+                      <div class="departure-list" id="dash-next-list"></div>
+                    </section>
+
+                    <section class="dash-section dash-weekly" aria-labelledby="dash-weekly-title">
+                      <div class="dash-section-head">
+                        <h2 id="dash-weekly-title">Weekly activity</h2>
+                        <span class="dash-section-meta" id="dash-weekly-meta"></span>
+                      </div>
+                      <div class="weekly-chart" id="dash-weekly-chart"></div>
+                    </section>
+
+                    <section class="dash-section dash-history" aria-labelledby="dash-history-title">
+                      <div class="dash-section-head">
+                        <h2 id="dash-history-title">History</h2>
+                      </div>
+                      <div class="history-list" id="dash-history"></div>
+                    </section>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -145,6 +196,6 @@
 
     <div class="notice" id="notice" role="status" hidden></div>
 
-    <script type="module" src="/app.js?v=11"></script>
+    <script type="module" src="/app.js?v=12"></script>
   </body>
 </html>
